@@ -132,7 +132,7 @@ export const ISLEM_BOLUMU: Record<string, Bolum> = {
   teklifEkle: "teklif", teklifGuncelle: "teklif", teklifSil: "teklif", teklifReddet: "teklif",
   teklifDurumGuncelle: "teklif", teklifArsivle: "teklif", teklifArsivdenCikar: "teklif",
   teklifMusteriyeBagla: "teklif", teklifMusteriyeEpostaGonder: "teklif", teklifPaylasimOlustur: "teklif",
-  teklifPaylasimIptal: "teklif", teklifTakipNotuGuncelle: "teklif",
+  teklifPaylasimIptal: "teklif", teklifTakipNotuGuncelle: "teklif", teklifMusteriKurKaydet: "teklif",
   sablonHizliEkle: "teklif", sablonIcerikGuncelle: "teklif",
   sozlesmeOlustur: "teklif", sozlesmeKaydet: "teklif", sozlesmeKalemleriYenile: "teklif", sozlesmeSil: "teklif",
   // müşteri

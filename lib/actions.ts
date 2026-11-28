@@ -36,6 +36,7 @@ import { kurOku } from "@/lib/kur-oku";
 import { donemKilitliMi, KILIT_MESAJI } from "@/lib/finans";
 import { finansYetkilisiMi, gecerliRol, islemBolumu } from "@/lib/roller";
 import { odemeYontemiOku, odemeYontemiEtiket } from "@/lib/odeme-yontemi";
+import { teklifTlKarsiligi, TL_NOTU } from "@/lib/musteri-kur";
 
 // Kayıt güvencesi işlemlerinin sonucu: düğme bu mesajı bildirim olarak gösterir
 export type IslemSonucu = { hata?: string; tamam?: string };
@@ -3029,6 +3030,34 @@ export async function teklifPaylasimIptal(formData: FormData) {
   redirect(`/panel/teklifler/${teklifId}?mesaj=paylasim-iptal#whatsapp`);
 }
 
+// MÜŞTERİYE BİLDİRİLEN KUR (dövizli teklif): e-posta / WhatsApp gönderiminde seçilen kur teklife yazılır;
+// müşteri linki, PDF, e-posta ve WhatsApp mesajı genel toplamın TL karşılığını bu kurla gösterir.
+// kur boşsa TL karşılığı gösterilmez (kayıtlı kur silinir). Fiyatlara ve revizyona dokunmaz.
+async function musteriKuruYaz(teklifId: string, kurYazi: string, kaynakYazi: string): Promise<IslemSonucu> {
+  const teklif = await prisma.teklif.findUnique({ where: { id: teklifId }, select: { paraBirimi: true } });
+  if (!teklif) return { hata: "Teklif bulunamadı." };
+  if (teklif.paraBirimi === "TRY") return { tamam: "Teklif TL; kur gerekmez." };
+  if (!kurYazi.trim()) {
+    await prisma.teklif.update({ where: { id: teklifId }, data: { musteriKur: null, musteriKurKaynagi: null, musteriKurTarihi: null } });
+    return { tamam: "TL karşılığı müşteriye gösterilmeyecek." };
+  }
+  const kur = kurOku(kurYazi);
+  if (!kur) return { hata: `Kur anlaşılamadı: "${kurYazi}" (örn. 50,75).` };
+  await prisma.teklif.update({
+    where: { id: teklifId },
+    data: { musteriKur: kur, musteriKurKaynagi: kurKaynagiOku(kaynakYazi), musteriKurTarihi: new Date() },
+  });
+  return { tamam: "Kur kaydedildi." };
+}
+
+// WhatsApp gönderiminden hemen önce seçilen kur kaydedilir (linkteki sayfa ve PDF bu kuru gösterir)
+export async function teklifMusteriKurKaydet(teklifId: string, kur: string, kaynak: string): Promise<IslemSonucu> {
+  await yetki("teklifMusteriKurKaydet", { teklifId, kur, kaynak });
+  const sonuc = await musteriKuruYaz(String(teklifId ?? ""), String(kur ?? ""), String(kaynak ?? ""));
+  if (sonuc.tamam) revalidatePath(`/panel/teklifler/${teklifId}`);
+  return sonuc;
+}
+
 // MÜŞTERİYE TEKLİF E-POSTASI GÖNDERME
 export async function teklifMusteriyeEpostaGonder(formData: FormData) {
   const giren = await yetki("teklifMusteriyeEpostaGonder", formData);
@@ -3041,6 +3070,15 @@ export async function teklifMusteriyeEpostaGonder(formData: FormData) {
   const onayLinkiEkle = formData.get("onayLinki") === "1";
 
   if (!teklifId || !aliciEmail) return;
+
+  // Dövizli teklif: TL karşılığı gösterilecekse seçilen kur teklife yazılır (PDF ve link aynı kuru gösterir)
+  if (formData.has("tlGosterAlani")) {
+    const tlGoster = formData.get("tlGoster") === "1";
+    const kurYazi = tlGoster ? String(formData.get("musteriKur") ?? "").trim() : "";
+    // TL karşılığı istenip kur boş bırakıldıysa e-posta gönderilmez (müşteriye eksik bilgi gitmesin)
+    const kurSonuc = tlGoster && !kurYazi ? { hata: "kur yok" } : await musteriKuruYaz(teklifId, kurYazi, String(formData.get("kurKaynagi") ?? ""));
+    if (kurSonuc.hata) redirect(`/panel/teklifler/${teklifId}?mesaj=eposta-kur-hatasi`);
+  }
 
   const [teklifHam, sirket] = await Promise.all([
     prisma.teklif.findUnique({
@@ -3073,6 +3111,7 @@ export async function teklifMusteriyeEpostaGonder(formData: FormData) {
 
   const formatPara = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + sembol;
   const hitapAd = teklif.yetkili?.ad || teklif.musteri.yetkiliAdi || teklif.musteri.ad;
+  const tlKarsilik = teklifTlKarsiligi(teklif);
 
   // 1. OTOMATİK PDF DOSYASI OLUŞTURULUR
   const pdfBuffer = await teklifPdfOlustur(teklif, sirket);
@@ -3107,7 +3146,13 @@ export async function teklifMusteriyeEpostaGonder(formData: FormData) {
       <p>Sayın ${htmlGuvenli(hitapAd)},</p>
       <p>TKL-${String(teklif.teklifNo).padStart(4, "0")} numaralı fiyat teklifimiz ve teknik detayları ekteki PDF dosyasında bilgilerinize sunulmuştur.</p>
       ${ekNot ? `<p style="background:#f1f5f9; padding:10px; border-left:3px solid #0f766e;"><b>Hazırlayan Notu:</b> ${htmlGuvenli(ekNot).replace(/\n/g, "<br />")}</p>` : ''}
-      <h3 style="color: #0f766e;">Genel Toplam: ${formatPara(toplam.tutar)} ${toplam.ek}</h3>
+      <h3 style="color: #0f766e; margin-bottom: 4px;">Genel Toplam: ${formatPara(toplam.tutar)} ${toplam.ek}</h3>
+      ${
+        tlKarsilik
+          ? `<p style="margin: 0 0 4px; font-size: 15px; color: #334155;"><b>TL karşılığı: ${tlKarsilik.tutarMetni}</b></p>
+      <p style="margin: 0 0 12px; font-size: 11px; color: #64748b;">${htmlGuvenli(tlKarsilik.kurMetni)} · ${TL_NOTU}</p>`
+          : ""
+      }
       ${onayHtml}
       <p style="color: #64748b; font-size: 12px;">📎 Detaylı teklif dokümanı bu e-postaya <b>PDF dosyası</b> olarak eklenmiştir.</p>
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;"/>

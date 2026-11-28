@@ -1,7 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { teklifPaylasimOlustur, teklifPaylasimIptal } from "@/lib/actions";
+import { useRouter } from "next/navigation";
+import { teklifPaylasimOlustur, teklifPaylasimIptal, teklifMusteriKurKaydet } from "@/lib/actions";
+import KurAlani from "@/components/KurAlani";
+import { tlHesapla, dovizSembolu } from "@/lib/musteri-kur";
+import type { TcmbKurlari } from "@/lib/kur";
 import KaydetButonu from "@/components/KaydetButonu";
 import { bildirimGoster } from "@/lib/bildirim";
 import { onayIste, uyariGoster } from "@/lib/onay";
@@ -20,6 +24,12 @@ export default function TeklifWhatsapp({
   goruntulenme,
   sonGoruntulenme,
   olusturma,
+  paraBirimi = "TRY",
+  dovizTutar = 0,
+  ek = "",
+  kurlar = null,
+  kayitliKur = null,
+  kayitliKaynak = null,
 }: {
   teklifId: string;
   link: string | null;
@@ -30,11 +40,28 @@ export default function TeklifWhatsapp({
   goruntulenme: number;
   sonGoruntulenme: string | null; // biçimlenmiş tarih
   olusturma: string | null;
+  paraBirimi?: string;
+  dovizTutar?: number; // müşteriye gösterilen genel toplam (teklifin para biriminde)
+  ek?: string; // "+ KDV" ya da "(KDV dahil)"
+  kurlar?: TcmbKurlari | null;
+  kayitliKur?: number | null; // daha önce müşteriye bildirilen kur
+  kayitliKaynak?: string | null;
 }) {
+  const router = useRouter();
+  const dovizli = paraBirimi !== "TRY";
   const [tel, setTel] = useState(telefon);
-  const [mesaj, setMesaj] = useState(
-    `Merhaba ${hitapAd},\n\n${firma} olarak hazırladığımız ${teklifKodu} numaralı fiyat teklifimizi aşağıdaki bağlantıdan inceleyebilir, uygun bulursanız aynı sayfadan onaylayabilirsiniz:\n${link ?? "[link]"}\n\nSorularınız için bize her zaman ulaşabilirsiniz.\nİyi çalışmalar dileriz.`
-  );
+  // Dövizli teklif: seçilen kurla TL karşılığı mesaja yazılır; gönderirken kur teklife kaydedilir (link ve PDF de gösterir)
+  const [tlGoster, setTlGoster] = useState(dovizli);
+  const [kurBilgi, setKurBilgi] = useState<{ kur: number | null; kaynak: string; yazi: string }>({ kur: null, kaynak: "", yazi: "" });
+  const [bekliyor, setBekliyor] = useState(false);
+  const tl = dovizli && tlGoster ? tlHesapla(dovizTutar, ek, paraBirimi, kurBilgi.kur, kurBilgi.kaynak, new Date()) : null;
+  const toplamSatiri = tl
+    ? `\nGenel toplam: ${dovizTutar.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${dovizSembolu(paraBirimi)} ${ek}\nTL karşılığı: ${tl.tutarMetni} (${tl.kurMetni})\n`
+    : "";
+  const otomatikMesaj = `Merhaba ${hitapAd},\n\n${firma} olarak hazırladığımız ${teklifKodu} numaralı fiyat teklifimizi aşağıdaki bağlantıdan inceleyebilir, uygun bulursanız aynı sayfadan onaylayabilirsiniz:\n${link ?? "[link]"}\n${toplamSatiri}\nSorularınız için bize her zaman ulaşabilirsiniz.\nİyi çalışmalar dileriz.`;
+  const [elleMesaj, setElleMesaj] = useState<string | null>(null); // mesaj elle değiştirildiyse
+  const mesaj = elleMesaj ?? otomatikMesaj;
+  const setMesaj = (v: string) => setElleMesaj(v);
   const iptalOnaylandi = useRef(false); // "Linki iptal et" onaylandı mı
 
   if (!link) {
@@ -114,21 +141,89 @@ export default function TeklifWhatsapp({
           <textarea
             value={mesaj}
             onChange={(e) => setMesaj(e.target.value)}
-            rows={8}
+            rows={dovizli ? 10 : 8}
             className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm bg-white"
           />
+          {elleMesaj !== null && (
+            <button type="button" onClick={() => setElleMesaj(null)} className="focus-ring text-[11px] text-soguk-dim hover:underline">
+              Mesajı yeniden oluştur (kur değişikliği yansısın)
+            </button>
+          )}
         </div>
       </div>
 
+      {dovizli && (
+        <div className="bg-amber-50 border border-amber-200 rounded-md p-3 space-y-2">
+          <label className="flex items-start gap-2 cursor-pointer text-sm">
+            <input type="checkbox" checked={tlGoster} onChange={(e) => setTlGoster(e.target.checked)} className="mt-1 accent-teal-700" />
+            <span>
+              <b>Müşteriye TL karşılığını da göster</b>
+              <span className="block text-[11px] text-metin/50">
+                Teklif {paraBirimi}. Seçtiğin kurla TL karşılığı mesaja, linkteki onay sayfasına ve PDF&apos;e yazılır; kur gönderirken kaydedilir.
+              </span>
+            </span>
+          </label>
+          {tlGoster && (
+            <KurAlani
+              sabitPb={paraBirimi}
+              kurlar={kurlar}
+              name="musteriKurWhatsapp"
+              baslangicKur={kayitliKaynak === "ELLE" ? kayitliKur : null}
+              tutar={dovizTutar}
+              baslik={`TL karşılığı hangi kurla hesaplansın? (1 ${paraBirimi} = ? TL)`}
+              onKur={(kur, kaynak, yazi) => setKurBilgi({ kur, kaynak, yazi })}
+            />
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <a
-          href={whatsappLinki(tel, mesaj)}
-          target="_blank"
-          rel="noopener"
-          className="focus-ring inline-flex items-center gap-2 bg-[#1fa855] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#178a45] transition-colors"
-        >
-          💬 WhatsApp&apos;ta Aç ve Gönder
-        </a>
+        {dovizli ? (
+          <button
+            type="button"
+            disabled={bekliyor}
+            onClick={async () => {
+              if (tlGoster && !kurBilgi.kur) {
+                bildirimGoster("TL karşılığı için kuru seçin ya da yazın (örn. 50,75).", { hata: true });
+                return;
+              }
+              const hedef = whatsappLinki(tel, mesaj);
+              // Pencere tıklama anında açılır (tarayıcı engellemesin); kur kaydedilince WhatsApp'a yönlenir
+              const pencere = window.open("", "_blank");
+              setBekliyor(true);
+              try {
+                const r = await teklifMusteriKurKaydet(teklifId, tlGoster ? kurBilgi.yazi : "", kurBilgi.kaynak);
+                if (r?.hata) {
+                  pencere?.close();
+                  bildirimGoster(r.hata, { hata: true });
+                  return;
+                }
+                if (pencere) {
+                  pencere.opener = null;
+                  pencere.location.href = hedef;
+                } else window.location.href = hedef;
+                router.refresh();
+              } catch {
+                pencere?.close();
+                bildirimGoster("Kur kaydedilemedi; sayfayı yenileyip tekrar deneyin.", { hata: true });
+              } finally {
+                setBekliyor(false);
+              }
+            }}
+            className="focus-ring inline-flex items-center gap-2 bg-[#1fa855] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#178a45] transition-colors disabled:opacity-60"
+          >
+            {bekliyor ? "Hazırlanıyor…" : "💬 WhatsApp'ta Aç ve Gönder"}
+          </button>
+        ) : (
+          <a
+            href={whatsappLinki(tel, mesaj)}
+            target="_blank"
+            rel="noopener"
+            className="focus-ring inline-flex items-center gap-2 bg-[#1fa855] text-white px-5 py-2.5 rounded-md text-sm font-semibold hover:bg-[#178a45] transition-colors"
+          >
+            💬 WhatsApp&apos;ta Aç ve Gönder
+          </a>
+        )}
         <form
           action={teklifPaylasimIptal}
           onSubmit={async (e) => {

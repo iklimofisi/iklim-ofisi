@@ -6,6 +6,7 @@ import { paylasilanTeklif, onizlemeBotuMu, goruntulenmeKaydet, hazirlayanaBildir
 import { teklifLinktenOnayla } from "@/lib/teklif-onay";
 import { getSirketAyarlari } from "@/lib/sirket";
 import { musteriToplami, musteriTeklifTarihi } from "@/lib/teklif-hesap";
+import { teklifTlKarsiligi, TL_NOTU } from "@/lib/musteri-kur";
 import { ISTIRAK_METNI } from "@/lib/kurumsal";
 import { whatsappLinki } from "@/lib/gorusme";
 
@@ -96,6 +97,7 @@ export default async function TeklifLinki({
 
   const sirket = await getSirketAyarlari();
   const toplam = musteriToplami(teklif);
+  const tl = teklifTlKarsiligi(teklif); // dövizli teklifte gönderirken seçilen kurla TL karşılığı
   const tarih = musteriTeklifTarihi(teklif);
   const hitap = teklif.yetkili?.ad || teklif.musteri.yetkiliAdi || teklif.musteri.ad;
   const hazirlayan = teklif.olusturanKullanici?.ad || teklif.olusturanAdi || sirket.unvan;
@@ -151,6 +153,17 @@ export default async function TeklifLinki({
               <p className="text-2xl font-bold text-teal-800">
                 {paraYaz(toplam.tutar, teklif.paraBirimi)} <span className="text-sm font-medium">{toplam.ek}</span>
               </p>
+              {tl && (
+                <div className="mt-2 pt-2 border-t border-teal-100">
+                  <p className="text-xs text-teal-800/70">TL karşılığı</p>
+                  <p className="text-lg font-semibold text-teal-900">{tl.tutarMetni}</p>
+                  <p className="text-[11px] text-teal-800/60">
+                    {tl.kurMetni}
+                    <br />
+                    {TL_NOTU}
+                  </p>
+                </div>
+              )}
               {teklif.gecerlilikGunu > 0 && (
                 <p className="text-xs text-teal-800/70 mt-1">Teklif {teklif.gecerlilikGunu} gün süreyle geçerlidir.</p>
               )}
@@ -229,8 +242,8 @@ export default async function TeklifLinki({
                   <label className="flex items-start gap-2 text-sm text-slate-700">
                     <input type="checkbox" name="kabul" value="evet" required className="mt-1 accent-emerald-600" />
                     <span>
-                      {kod} numaralı, <b>{paraYaz(toplam.tutar, teklif.paraBirimi)} {toplam.ek}</b> tutarındaki teklifi okudum ve
-                      onaylıyorum.
+                      {kod} numaralı, <b>{paraYaz(toplam.tutar, teklif.paraBirimi)} {toplam.ek}</b>
+                      {tl && <> (TL karşılığı {tl.tutarMetni})</>} tutarındaki teklifi okudum ve onaylıyorum.
                     </span>
                   </label>
                   <button

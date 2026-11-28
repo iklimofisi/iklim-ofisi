@@ -12,6 +12,7 @@ import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi,
 import { sablonlariGrupla, notlariUygula } from "@/lib/sablon";
 import { ISTIRAK_METNI } from "@/lib/kurumsal";
 import TeklifWhatsapp from "@/components/TeklifWhatsapp";
+import { getTcmbKurlari } from "@/lib/kur";
 import GorusmeFormu from "@/components/GorusmeFormu";
 import ZiyaretListesi from "@/components/ZiyaretListesi";
 import { PAYLASIM_TABANI } from "@/lib/teklif-paylasim";
@@ -146,6 +147,15 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
   const pb = teklif.paraBirimi;
   // Müşteriye tek satır toplam gösterilir: "10.250,00 € + KDV" (KDV dahil tekliflerde "(KDV dahil)")
   const toplam = musteriToplami(teklif);
+  // Dövizli teklif: müşteriye gönderirken TL karşılığı için kur seçilir (TCMB kurları)
+  const kurlar = pb !== "TRY" ? await getTcmbKurlari() : null;
+  const kurBilgisi = {
+    paraBirimi: pb,
+    dovizTutar: toplam.tutar,
+    kurlar,
+    kayitliKur: teklif.musteriKur ?? null,
+    kayitliKaynak: teklif.musteriKurKaynagi ?? null,
+  };
   // Birden fazla bölüm varsa her bölümün altında "… Toplamı" satırı ve genel
   // toplamın üstünde bölüm özeti gösterilir (birim fiyatlar gizliyse gösterilmez)
   const bolumler = bolumToplamlari(teklif.kalemler);
@@ -200,6 +210,7 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
             teklifNo={teklif.teklifNo}
             hazirlayanAd={hazirlayanAd}
             hazirlayanEmail={hazirlayanEmail}
+            {...kurBilgisi}
           />
 
           <Link
@@ -738,6 +749,8 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
           goruntulenme={paylasim?.goruntulenme ?? 0}
           sonGoruntulenme={paylasim?.sonGoruntulenme ? saatliTarih(paylasim.sonGoruntulenme) : null}
           olusturma={paylasim ? saatliTarih(paylasim.createdAt) : null}
+          {...kurBilgisi}
+          ek={toplam.ek}
         />
       </section>
 

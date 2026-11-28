@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { paylasilanTeklif, hazirlayanaBildir, htmlGuvenli, teklifKodu } from "@/lib/teklif-paylasim";
 import { musteriToplami } from "@/lib/teklif-hesap";
+import { teklifTlKarsiligi } from "@/lib/musteri-kur";
 
 const paraYaz = (n: number, pb: string) =>
   `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${pb === "EUR" ? "€" : pb === "USD" ? "$" : "TL"}`;
@@ -31,7 +32,9 @@ export async function teklifLinktenOnayla(formData: FormData) {
 
   const { teklif } = sonuc;
   const toplam = musteriToplami(teklif);
-  const tutarMetni = `${paraYaz(toplam.tutar, teklif.paraBirimi)} ${toplam.ek}`;
+  // Dövizli teklifte müşteriye gösterilen TL karşılığı da onay kaydına yazılır
+  const tl = teklifTlKarsiligi(teklif);
+  const tutarMetni = `${paraYaz(toplam.tutar, teklif.paraBirimi)} ${toplam.ek}${tl ? ` (TL karşılığı ${tl.tutarMetni}; ${tl.kurMetni})` : ""}`;
   const ip = (headers().get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 60) || null;
   const simdi = new Date();
 

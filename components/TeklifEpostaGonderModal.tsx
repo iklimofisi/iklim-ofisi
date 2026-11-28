@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { teklifMusteriyeEpostaGonder } from "@/lib/actions";
 import KaydetButonu from "@/components/KaydetButonu";
+import KurAlani from "@/components/KurAlani";
+import type { TcmbKurlari } from "@/lib/kur";
 
 // Gönderim bitince pencereyi kapatır; sonuç (gönderildi / gönderilemedi)
 // sağ üstte bildirim olarak görünür.
@@ -24,6 +26,11 @@ export default function TeklifEpostaGonderModal({
   teklifNo,
   hazirlayanAd,
   hazirlayanEmail,
+  paraBirimi = "TRY",
+  dovizTutar = 0,
+  kurlar = null,
+  kayitliKur = null,
+  kayitliKaynak = null,
 }: {
   teklifId: string;
   aliciEmail: string;
@@ -31,8 +38,15 @@ export default function TeklifEpostaGonderModal({
   teklifNo: number;
   hazirlayanAd: string;
   hazirlayanEmail: string;
+  paraBirimi?: string;
+  dovizTutar?: number; // müşteriye gösterilen genel toplam (teklifin para biriminde)
+  kurlar?: TcmbKurlari | null;
+  kayitliKur?: number | null; // daha önce müşteriye bildirilen kur
+  kayitliKaynak?: string | null;
 }) {
   const [acik, setAcik] = useState(false);
+  const dovizli = paraBirimi !== "TRY";
+  const [tlGoster, setTlGoster] = useState(true);
 
   return (
     <>
@@ -96,6 +110,31 @@ export default function TeklifEpostaGonderModal({
                   className="w-full border border-slate-200 rounded-md px-3 py-2 text-sm bg-white"
                 />
               </div>
+
+              {dovizli && (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+                  <input type="hidden" name="tlGosterAlani" value="1" />
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" name="tlGoster" value="1" checked={tlGoster} onChange={(e) => setTlGoster(e.target.checked)} className="mt-0.5 accent-teal-700" />
+                    <span>
+                      <span className="block font-bold text-slate-800">Müşteriye TL karşılığını da göster</span>
+                      <span className="text-[11px] text-slate-500">
+                        Teklif {paraBirimi}. Seçtiğin kurla genel toplamın TL karşılığı e-postada, PDF&apos;te ve onay sayfasında yazar.
+                      </span>
+                    </span>
+                  </label>
+                  {tlGoster && (
+                    <KurAlani
+                      sabitPb={paraBirimi}
+                      kurlar={kurlar}
+                      name="musteriKur"
+                      baslangicKur={kayitliKaynak === "ELLE" ? kayitliKur : null}
+                      tutar={dovizTutar}
+                      baslik={`TL karşılığı hangi kurla hesaplansın? (1 ${paraBirimi} = ? TL)`}
+                    />
+                  )}
+                </div>
+              )}
 
               <label className="flex items-start gap-2 bg-teal-50 border border-teal-200 rounded-lg p-3 cursor-pointer">
                 <input type="checkbox" name="onayLinki" value="1" defaultChecked className="mt-0.5 accent-teal-700" />

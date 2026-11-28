@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TcmbKurlari } from "@/lib/kur";
 
 // -----------------------------------------------------------------------------
@@ -27,6 +27,7 @@ export default function KurAlani({
   baslangicKur,
   tutar,
   baslik,
+  onKur,
 }: {
   baslangicPb?: string;
   sabitPb?: string;
@@ -35,6 +36,7 @@ export default function KurAlani({
   baslangicKur?: number | null; // doluysa "elle" seçili başlar (ör. kayıtlı kur)
   tutar?: number | null; // döviz tutarı: TL karşılığı önizlemesi için
   baslik?: string;
+  onKur?: (kur: number | null, kaynak: string, yazi: string) => void; // seçilen kur değişince (ör. mesaja TL karşılığı yazmak için)
 }) {
   const tcmb = (p: string, k: Kaynak): number | null => {
     if (!kurlar || k === "ELLE") return null;
@@ -74,6 +76,10 @@ export default function KurAlani({
   };
 
   const kur = oku(deger);
+  useEffect(() => {
+    onKur?.(pb === "TRY" ? null : kur, kaynak, deger);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kur, kaynak, deger, pb]);
   const secenekler: [Kaynak, string, number | null][] = [
     ["TCMB_DOVIZ", "TCMB döviz satış", tcmb(pb, "TCMB_DOVIZ")],
     ["TCMB_EFEKTIF", "TCMB efektif satış", tcmb(pb, "TCMB_EFEKTIF")],

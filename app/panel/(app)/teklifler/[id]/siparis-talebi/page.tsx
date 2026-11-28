@@ -76,6 +76,8 @@ export default async function SiparisTalebi({ params }: { params: { id: string }
             doviz={tcmbKuru(kurlar, teklif.paraBirimi, "TCMB_DOVIZ")}
             efektif={tcmbKuru(kurlar, teklif.paraBirimi, "TCMB_EFEKTIF")}
             tarih={kurlar?.tarih}
+            varsayilan={teklif.musteriKurKaynagi ?? "TCMB_DOVIZ"}
+            elleKur={teklif.musteriKurKaynagi === "ELLE" ? teklif.musteriKur : null}
           />
         )}
 

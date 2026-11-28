@@ -79,6 +79,7 @@ const ISLEM_ADI: Record<string, string> = {
   teklifMusteriOnayi: "✅ Müşteri teklifi linkten ONAYLADI",
   teklifTakipNotuGuncelle: "Teklif takip notu yazdı",
   teklifMusteriyeEpostaGonder: "Teklifi müşteriye e-postaladı",
+  teklifMusteriKurKaydet: "Teklife müşteri kuru (TL karşılığı) yazdı",
   tekliflerExcelImport: "Excel'den teklif aktardı",
   maliyetDosyaYukle: "Maliyet dosyası yükledi",
   cariHareketEkle: "Cari hareket ekledi",

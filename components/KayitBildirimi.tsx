@@ -51,6 +51,7 @@ const MESAJLAR: Record<string, string> = {
 // Hata bildirimleri kırmızı görünür ve daha uzun kalır
 const HATALAR: Record<string, string> = {
   "eposta-hatasi": "E-posta GÖNDERİLEMEDİ. Tekrar deneyin; sürerse nedeni Ayarlar → E-posta Durumu bölümünde görünür.",
+  "eposta-kur-hatasi": "E-posta GÖNDERİLMEDİ: TL karşılığı için kur yazılmadı ya da anlaşılamadı (örn. 50,75). Kuru düzeltip yeniden gönderin.",
   "eposta-test-hata": "Deneme e-postası GÖNDERİLEMEDİ. Nedeni aşağıdaki listede yazıyor.",
   "fiyat-listesi-eksik": "Fiyat listesi KAYDEDİLMEDİ: liste adı boş olamaz.",
   "not-bos": "Not KAYDEDİLMEDİ: başlık ya da not metni yazın.",

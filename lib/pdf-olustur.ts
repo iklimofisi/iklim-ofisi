@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import { LIBERATION_SANS_NORMAL, LIBERATION_SANS_KALIN } from "@/lib/pdf-fontlari";
 import { PDF_LOGO_JPEG_BASE64, PDF_LOGO_ORAN } from "@/lib/pdf-logo";
+import { teklifTlKarsiligi, TL_NOTU } from "@/lib/musteri-kur";
 import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi, bolumToplamlari, gizliFiyatBolumleri } from "@/lib/teklif-hesap";
 import { sablonlariGrupla, notlariUygula } from "@/lib/sablon";
 import { ISTIRAK_METNI } from "@/lib/kurumsal";
@@ -357,6 +358,19 @@ export async function teklifPdfOlustur(teklif: any, sirket: any, onay?: TeklifPd
   doc.text("Genel Toplam", SAG - blokGen, y + 6);
   doc.text(tutarMetni, SAG, y + 6, { align: "right" });
   y += 18;
+
+  // Dövizli teklif: müşteriye bildirilen kurla TL karşılığı
+  const tlKarsilik = teklifTlKarsiligi(teklif);
+  if (tlKarsilik) {
+    yerAc(14);
+    y -= 7;
+    yazi(10, true, METIN_70);
+    doc.text(`TL karşılığı  ${tlKarsilik.tutarMetni}`, SAG, y, { align: "right" });
+    y += 4.2;
+    yazi(7, false, METIN_50);
+    doc.text(metin(`${tlKarsilik.kurMetni} · ${TL_NOTU}`), SAG, y, { align: "right" });
+    y += 9;
+  }
 
   // KDV + geçerlilik süresi
   yazi(7.5, false, METIN_60);

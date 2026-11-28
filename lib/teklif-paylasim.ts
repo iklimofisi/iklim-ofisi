@@ -41,6 +41,10 @@ const BELGE_ALANLARI = {
   projeId: true,
   musteriOnayAdi: true,
   musteriOnayTarihi: true,
+  // Dövizli teklifte müşteriye bildirilen TL karşılığının kuru (link sayfası ve PDF)
+  musteriKur: true,
+  musteriKurKaynagi: true,
+  musteriKurTarihi: true,
 };
 
 export const PANEL_ADRESI = "https://iklimofisi.com";

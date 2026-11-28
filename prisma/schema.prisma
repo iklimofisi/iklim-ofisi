@@ -106,6 +106,10 @@ model Teklif {
   gecerlilikGunu           Int               @default(15)
   birimFiyatGoster         Boolean           @default(true)
   fiyatGizliBolumler       String?           // JSON dizi: PDF'te birim fiyatı / satır tutarı gizlenen bölüm adları (yalnız bölüm toplamı görünür)
+  // Dövizli teklifte müşteriye bildirilen TL karşılığının kuru (e-posta / WhatsApp gönderiminde seçilir)
+  musteriKur               Float?
+  musteriKurKaynagi        String?           // TCMB_DOVIZ / TCMB_EFEKTIF / ELLE
+  musteriKurTarihi         DateTime?
   revizyonNo               Int               @default(1)
   olusturanKullaniciId     String?           // Hazırlayan Kullanıcı Bağlantısı
   olusturanKullanici       Kullanici?        @relation(fields: [olusturanKullaniciId], references: [id])
