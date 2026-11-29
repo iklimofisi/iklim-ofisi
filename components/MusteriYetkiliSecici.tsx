@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { MUSTERISIZ_ID } from "@/lib/musterisiz";
 
 export type MusteriSecenek = {
@@ -29,9 +29,25 @@ export default function MusteriYetkiliSecici({
 }) {
   const [musteriId, setMusteriId] = useState(varsayilanMusteriId);
   const [yetkiliId, setYetkiliId] = useState(varsayilanYetkiliId);
+  // Formdan hızlı eklenen müşteriler (sayfa yenilenmeden listeye eklenir ve seçilir)
+  const [ekMusteriler, setEkMusteriler] = useState<MusteriSecenek[]>([]);
+  useEffect(() => {
+    const dinle = (e: Event) => {
+      const m = (e as CustomEvent<{ id: string; ad: string; yetkiliAdi: string | null }>).detail;
+      if (!m?.id) return;
+      setEkMusteriler((l) => (l.some((x) => x.id === m.id) ? l : [...l, { id: m.id, ad: m.ad, yetkiliAdi: m.yetkiliAdi, yetkililer: [] }]));
+      setMusteriId(m.id);
+      setYetkiliId("");
+    };
+    window.addEventListener("hizli-musteri-eklendi", dinle);
+    return () => window.removeEventListener("hizli-musteri-eklendi", dinle);
+  }, []);
+  const tumMusteriler = [...musteriler.filter((m) => !ekMusteriler.some((x) => x.id === m.id)), ...ekMusteriler].sort((a, b) =>
+    a.ad.localeCompare(b.ad, "tr")
+  );
   const musterisiz = musteriId === MUSTERISIZ_ID;
 
-  const secili = musteriler.find((m) => m.id === musteriId);
+  const secili = tumMusteriler.find((m) => m.id === musteriId);
   const yetkililer = secili?.yetkililer ?? [];
 
   return (
@@ -53,7 +69,7 @@ export default function MusteriYetkiliSecici({
         >
           <option value="">— Müşteri Seçin —</option>
           <option value={MUSTERISIZ_ID}>◌ Müşterisiz teklif (müşteri sonra bağlanır)</option>
-          {musteriler.map((m) => (
+          {tumMusteriler.map((m) => (
             <option key={m.id} value={m.id}>
               {m.ad}
             </option>

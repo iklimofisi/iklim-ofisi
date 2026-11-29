@@ -2,23 +2,46 @@
 
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { hizliMusteriEkle } from "@/lib/actions";
+import { hizliMusteriEkle, hizliMusteriEkleYerinde } from "@/lib/actions";
+import { bildirimGoster } from "@/lib/bildirim";
+
+// Yerinde ekleme (teklif formları): sayfa yeniden yüklenmez, yazılanlar kaybolmaz. Eklenen müşteri
+// "hizli-musteri-eklendi" olayıyla MusteriYetkiliSecici'ye gider ve seçili gelir.
+export const HIZLI_MUSTERI_OLAYI = "hizli-musteri-eklendi";
 
 export default function HizliMusteriEkleModal({
   yonlendirPath = "/panel/teklifler/yeni",
+  yerinde = false,
 }: {
   yonlendirPath?: string;
+  yerinde?: boolean;
 }) {
   const [acik, setAcik] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    e.stopPropagation(); // dıştaki teklif formu tetiklenmesin
     const formData = new FormData(e.currentTarget);
 
     startTransition(async () => {
-      await hizliMusteriEkle(formData);
-      setAcik(false);
+      if (!yerinde) {
+        await hizliMusteriEkle(formData);
+        setAcik(false);
+        return;
+      }
+      try {
+        const r = await hizliMusteriEkleYerinde(formData);
+        if (r.hata || !r.musteri) {
+          bildirimGoster(r.hata ?? "Müşteri eklenemedi.", { hata: true });
+          return;
+        }
+        window.dispatchEvent(new CustomEvent(HIZLI_MUSTERI_OLAYI, { detail: r.musteri }));
+        bildirimGoster(`${r.musteri.ad} eklendi ve seçildi. Yazdıklarınız yerinde duruyor.`);
+        setAcik(false);
+      } catch {
+        bildirimGoster("Müşteri eklenemedi; tekrar deneyin.", { hata: true });
+      }
     });
   };
 

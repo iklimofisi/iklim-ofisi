@@ -155,7 +155,7 @@ export default async function YeniTeklifSayfasi({
             key={varsayilanMusteriId /* hızlı müşteri eklenince yeni müşteri seçili gelsin */}
             musteriler={musteriler.map((m) => ({ id: m.id, ad: m.ad, yetkiliAdi: m.yetkiliAdi, yetkililer: m.yetkililer }))}
             varsayilanMusteriId={varsayilanMusteriId}
-            musteriEtiketSag={<HizliMusteriEkleModal yonlendirPath="/panel/teklifler/yeni" />}
+            musteriEtiketSag={<HizliMusteriEkleModal yerinde />}
           />
 
           <div>

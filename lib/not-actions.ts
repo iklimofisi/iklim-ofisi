@@ -87,8 +87,8 @@ export async function notKaydet(formData: FormData) {
     });
     notId = n.id;
   }
-  // İçerik kayda geçmez; yalnız ne yapıldığı
-  await islemKaydet(ben, id ? "notDuzenle" : "notEkle", { id: notId, gizli, hatirlatma: gun ?? "yok", aliciSayisi: alicilar.length });
+  // İçerik kayda geçmez; yalnız ne yapıldığı. Gizli (kişisel) not İşlem Geçmişi'ne hiç yazılmaz.
+  if (!gizli) await islemKaydet(ben, id ? "notDuzenle" : "notEkle", { id: notId, gizli, hatirlatma: gun ?? "yok", aliciSayisi: alicilar.length });
 
   // Günü bugünse ve sabah 08:00 geçtiyse (ya da geçmiş bir gün seçildiyse) mail hemen gider
   let mesaj = "not-kaydedildi";
@@ -115,7 +115,7 @@ export async function notDurum(formData: FormData) {
     islem === "tamamla" ? { tamamlandi: true } : islem === "geriAl" ? { tamamlandi: false } : islem === "sabitle" ? { sabit: true } : islem === "coz" ? { sabit: false } : null;
   if (!data) return;
   await prisma.panelNotu.update({ where: { id }, data });
-  await islemKaydet(ben, "notDurum", { id, islem });
+  if (!n.gizli) await islemKaydet(ben, "notDurum", { id, islem }); // gizli not kayda geçmez
   revalidatePath(SAYFA);
   revalidatePath("/panel", "layout");
 }
@@ -124,8 +124,8 @@ export async function notSil(id: string) {
   const ben = await islemZorunlu("genel");
   const n = await benimNotum(id, ben.id);
   if (!n) return;
-  // Herkese açık notun silinen hâli İşlem Geçmişi'nde saklanır; gizli notun içeriği saklanmaz
-  await islemKaydet(ben, "notSil", n.gizli ? { id, gizli: true } : { id, silinenKayit: n });
+  // Herkese açık notun silinen hâli İşlem Geçmişi'nde saklanır; gizli not kayda hiç geçmez
+  if (!n.gizli) await islemKaydet(ben, "notSil", { id, silinenKayit: n });
   await prisma.panelNotu.delete({ where: { id } });
   revalidatePath(SAYFA);
   revalidatePath("/panel", "layout");

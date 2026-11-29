@@ -236,7 +236,16 @@ export default async function IslemGecmisiSayfasi({
   const basTarih = trGunBaslangici(bas);
   const bitTarih = trGunBaslangici(bit, true);
 
+  // Gizli (kişisel) notlar İşlem Geçmişi'nde hiç görünmez: eski kayıtlarda kalan not işlemleri ve
+  // kişisel hatırlatma e-postaları da süzülür
+  const gizliNotIdleri = (await prisma.panelNotu.findMany({ where: { gizli: true }, select: { id: true } }).catch(() => [])).map((n) => n.id);
+  const NOT_ISLEMLERI = ["notEkle", "notDuzenle", "notDurum", "notSil"];
   const where = {
+    NOT: [
+      { islem: { in: NOT_ISLEMLERI }, veri: { contains: '"gizli":true' } },
+      ...(gizliNotIdleri.length ? [{ islem: { in: NOT_ISLEMLERI }, hedefId: { in: gizliNotIdleri } }] : []),
+      { islem: { in: ["eposta", "epostaHatasi"] }, veri: { contains: "Kişisel hatırlatmanız" } },
+    ],
     ...(kisi ? { kullaniciId: kisi } : {}),
     ...(islem ? { islem } : tur === "silme" ? { islem: { endsWith: "Sil" } } : tur === "giris" ? { islem: { startsWith: "giris" } } : {}),
     ...(basTarih || bitTarih ? { createdAt: { ...(basTarih ? { gte: basTarih } : {}), ...(bitTarih ? { lte: bitTarih } : {}) } } : {}),

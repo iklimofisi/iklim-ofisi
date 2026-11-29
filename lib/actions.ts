@@ -3287,10 +3287,29 @@ export async function projeTakipNotuGuncelle(formData: FormData) {
 // TEKLİF VEYA PROJE EKRANINDAN ESNEK HIZLI MÜŞTERİ EKLEME
 export async function hizliMusteriEkle(formData: FormData) {
   const ekleyen = await yetki("hizliMusteriEkle", formData);
-  const sorumluKullaniciId = await sorumluOku(formData, ekleyen?.id ?? null, ekleyen?.rol);
   // Yalnızca panel içi adreslere geri dönülür
   const yonlendirGirdi = String(formData.get("yonlendirPath") ?? "").trim();
   const yonlendirPath = /^\/panel\/[\w\-/]*$/.test(yonlendirGirdi) ? yonlendirGirdi : "/panel/teklifler/yeni";
+  const musteri = await hizliMusteriOlustur(formData, ekleyen);
+  if (!musteri) return;
+  // Çağrıldığı sayfaya yeni müşteriyi seçili olarak geri döndürür
+  redirect(`${yonlendirPath}?seciliMusteriId=${musteri.id}&basarili=musteri-eklendi`);
+}
+
+// TEKLİF FORMUNDAN HIZLI MÜŞTERİ: sayfa yeniden yüklenmez (yazılan proje adı, kalemler, notlar kaybolmaz);
+// eklenen müşteri forma eklenip seçilir.
+export async function hizliMusteriEkleYerinde(
+  formData: FormData
+): Promise<{ hata?: string; musteri?: { id: string; ad: string; yetkiliAdi: string | null } }> {
+  const ekleyen = await yetki("hizliMusteriEkle", formData);
+  if (!String(formData.get("ad") ?? "").trim()) return { hata: "Firma / müşteri unvanını yazın." };
+  const musteri = await hizliMusteriOlustur(formData, ekleyen);
+  if (!musteri) return { hata: "Müşteri eklenemedi." };
+  return { musteri: { id: musteri.id, ad: musteri.ad, yetkiliAdi: musteri.yetkiliAdi } };
+}
+
+async function hizliMusteriOlustur(formData: FormData, ekleyen: { id: string; rol: string } | null | undefined) {
+  const sorumluKullaniciId = await sorumluOku(formData, ekleyen?.id ?? null, ekleyen?.rol);
   const ad = String(formData.get("ad") ?? "").trim();
   const yetkiliAdi = String(formData.get("yetkiliAdi") ?? "").trim();
   const yetkiliTelefon = String(formData.get("yetkiliTelefon") ?? "").trim();
@@ -3302,7 +3321,7 @@ export async function hizliMusteriEkle(formData: FormData) {
   const faturaAdresi = String(formData.get("faturaAdresi") ?? "").trim();
   const sevkAdresi = String(formData.get("sevkAdresi") ?? "").trim();
 
-  if (!ad) return;
+  if (!ad) return null;
 
   const musteri = await prisma.musteri.create({
     data: {
@@ -3324,9 +3343,7 @@ export async function hizliMusteriEkle(formData: FormData) {
   revalidatePath("/panel/projeler");
   revalidatePath("/panel/proje-takip");
   revalidatePath("/panel/musteriler");
-
-  // Çağrıldığı sayfaya yeni müşteriyi seçili olarak geri döndürür
-  redirect(`${yonlendirPath}?seciliMusteriId=${musteri.id}&basarili=musteri-eklendi`);
+  return musteri;
 }
 
 // MALİYET PDF VE EXCEL DOSYASI YÜKLEME

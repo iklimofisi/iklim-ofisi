@@ -90,7 +90,7 @@ export default async function TeklifKopyala({
             varsayilanMusteriId={varsayilanMusteriId}
             varsayilanYetkiliId={varsayilanYetkiliId}
             varsayilanMuhatap={varsayilanMusteriId === kaynak.musteriId ? kaynak.muhatap ?? "" : ""}
-            musteriEtiketSag={<HizliMusteriEkleModal yonlendirPath={`/panel/teklifler/${kaynak.id}/kopyala`} />}
+            musteriEtiketSag={<HizliMusteriEkleModal yerinde />}
           />
           <div>
             <label className="block text-xs font-medium text-metin/60 mb-1">Proje (opsiyonel)</label>
