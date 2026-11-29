@@ -118,7 +118,7 @@ export default async function TedarikciCariSayfasi({
         <div className="grid md:grid-cols-2 gap-4 mb-6">
           {vadesiGelenFaturalar.length > 0 && (
             <div className="bg-rose-50 border border-rose-300 rounded-lg p-4 space-y-2">
-              <h3 className="font-bold text-rose-900 text-xs">🧾 Ödenmemiş faturalar: vadesi geçen ya da 15 gün içinde dolan ({vadesiGelenFaturalar.length})</h3>
+              <h3 className="font-bold text-rose-900 text-xs">📄 Ödenmemiş faturalar: vadesi geçen ya da 15 gün içinde dolan ({vadesiGelenFaturalar.length})</h3>
               {vadesiGelenFaturalar.map((f) => {
                 const gecikti = f.vadeTarihi! < bugunBasi;
                 return (

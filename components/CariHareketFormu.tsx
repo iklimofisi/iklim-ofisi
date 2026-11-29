@@ -79,7 +79,7 @@ export default function CariHareketFormu({
           </span>
         </button>
         <button type="button" onClick={() => setIslem("borc")} className={secim(islem === "borc")}>
-          {tedarikci ? "🧾 Fatura / borç girişi" : "🧾 Borç girişi"}
+          {tedarikci ? "📄 Fatura / borç girişi" : "📄 Borç girişi"}
           <span className="block text-[11px] font-normal text-metin/50">
             {tedarikci ? "Satınalma siparişi dışı fatura (kira, nakliye, hizmet, eski bakiye…)" : "Sipariş dışı borç (montaj, servis, eski bakiye…)"}
           </span>

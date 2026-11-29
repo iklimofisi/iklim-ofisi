@@ -108,8 +108,10 @@ export default async function CariSayfasi({
       ? { taraf: "musteri", kisiId: tahsilEdilecek.musteriId, islem: "odeme", tutar: tutarYazisi(musteriKalan.get(tahsilEdilecek.id) ?? tahsilEdilecek.tutar) }
       : searchParams?.yeni === "odeme"
         ? { taraf: "tedarikci", islem: "odeme" }
-        : { taraf: "musteri", islem: "odeme", kisiId: seciliMusteri !== "hepsi" ? seciliMusteri : "" };
-  const formAnahtari = `${odeId}|${tahsilId}|${searchParams?.yeni ?? ""}|${seciliMusteri}`;
+        : taraf === "tedarikci"
+          ? { taraf: "tedarikci", islem: "odeme" } // "Yalnız tedarikçiler" görünümünde form tedarikçiyle açılır
+          : { taraf: "musteri", islem: "odeme", kisiId: seciliMusteri !== "hepsi" ? seciliMusteri : "" };
+  const formAnahtari = `${odeId}|${tahsilId}|${searchParams?.yeni ?? ""}|${seciliMusteri}|${taraf}`;
 
   // İptal edilen hareketler listede (üstü çizili) görünür ama bakiyeye girmez
   const bakiye = hareketler.reduce((a, c) => (c.iptalTarihi ? a : a + (c.tur === "BORC" ? c.tutar : -c.tutar)), 0);
@@ -273,7 +275,7 @@ export default async function CariSayfasi({
               <th className="px-4 py-3 font-medium">Tarih</th>
               <th className="px-4 py-3 font-medium">Taraf</th>
               <th className="px-4 py-3 font-medium">Açıklama</th>
-              <th className="px-4 py-3 font-medium">Vade / Çek Bilgisi</th>
+              <th className="px-4 py-3 font-medium">Ödeme şekli / vade</th>
               <th className="px-4 py-3 font-medium text-center">Evrak / Çek</th>
               <th className="px-4 py-3 font-medium text-right">Tutar</th>
               <th className="px-4 py-3 font-medium text-right">İşlem</th>
@@ -422,7 +424,6 @@ export default async function CariSayfasi({
                       İPTAL · {c.iptalTarihi.toISOString().slice(0, 10)} · {c.iptalEdenAdi} · {c.iptalNedeni}
                     </span>
                   )}
-                  {c.odemeYontemi && <span className="block text-[10px] font-bold text-soguk-dim">{odemeYontemiEtiket(c.odemeYontemi)}</span>}
                   {c.odemeDetay && <span className="block text-[10px] text-metin/50">{c.odemeDetay}</span>}
                 </td>
 

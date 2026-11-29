@@ -25,6 +25,7 @@ export default function KurAlani({
   kurlar,
   name = "kur",
   baslangicKur,
+  baslangicKaynak,
   tutar,
   baslik,
   onKur,
@@ -34,6 +35,7 @@ export default function KurAlani({
   kurlar: TcmbKurlari | null;
   name?: string;
   baslangicKur?: number | null; // doluysa "elle" seçili başlar (ör. kayıtlı kur)
+  baslangicKaynak?: string | null; // TCMB_DOVIZ / TCMB_EFEKTIF: o kaynak seçili başlar (ör. müşteriye daha önce bildirilen kaynak)
   tutar?: number | null; // döviz tutarı: TL karşılığı önizlemesi için
   baslik?: string;
   onKur?: (kur: number | null, kaynak: string, yazi: string) => void; // seçilen kur değişince (ör. mesaja TL karşılığı yazmak için)
@@ -45,7 +47,15 @@ export default function KurAlani({
     return (kod === "USD" ? kurlar.USD : kod === "EUR" ? kurlar.EUR : kod === "GBP" ? kurlar.GBP : null) ?? null;
   };
   const ilkPb = sabitPb ?? baslangicPb;
-  const ilkKaynak: Kaynak = baslangicKur ? "ELLE" : tcmb(ilkPb, "TCMB_DOVIZ") ? "TCMB_DOVIZ" : tcmb(ilkPb, "TCMB_EFEKTIF") ? "TCMB_EFEKTIF" : "ELLE";
+  const ilkKaynak: Kaynak = baslangicKur
+    ? "ELLE"
+    : baslangicKaynak === "TCMB_EFEKTIF" && tcmb(ilkPb, "TCMB_EFEKTIF")
+      ? "TCMB_EFEKTIF"
+      : tcmb(ilkPb, "TCMB_DOVIZ")
+        ? "TCMB_DOVIZ"
+        : tcmb(ilkPb, "TCMB_EFEKTIF")
+          ? "TCMB_EFEKTIF"
+          : "ELLE";
   const [pb, setPb] = useState(ilkPb);
   const [kaynak, setKaynak] = useState<Kaynak>(ilkKaynak);
   const [deger, setDeger] = useState(baslangicKur ? yaz(baslangicKur) : yaz(tcmb(ilkPb, ilkKaynak)));

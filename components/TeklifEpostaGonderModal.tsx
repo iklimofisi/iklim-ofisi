@@ -60,7 +60,8 @@ export default function TeklifEpostaGonderModal({
 
       {acik && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 print:hidden">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+          {/* Küçük ekranda pencere ekrana sığmazsa kendi içinde kayar (gönder düğmesi her zaman erişilir) */}
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">Teklifi Müşteriye E-Posta İle Gönder</h3>
@@ -129,6 +130,7 @@ export default function TeklifEpostaGonderModal({
                       kurlar={kurlar}
                       name="musteriKur"
                       baslangicKur={kayitliKaynak === "ELLE" ? kayitliKur : null}
+                      baslangicKaynak={kayitliKaynak}
                       tutar={dovizTutar}
                       baslik={`TL karşılığı hangi kurla hesaplansın? (1 ${paraBirimi} = ? TL)`}
                     />

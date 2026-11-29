@@ -90,7 +90,7 @@ export default function TeklifDurumSecici({
             className="fixed inset-0 z-50 bg-metin/50 flex items-center justify-center p-4"
             onClick={() => setRedAcik(false)}
           >
-            <div className="bg-yuzey rounded-lg shadow-2xl w-full max-w-md p-5 text-left" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-yuzey rounded-lg shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5 text-left" onClick={(e) => e.stopPropagation()}>
               <h2 className="font-display font-semibold text-metin mb-1">Teklif neden kaybedildi?</h2>
               <p className="text-xs text-metin/50 mb-4">Kaydedince teklif &quot;Reddedildi&quot; olur. Nedenler teklif listesinde özetlenir.</p>
 

@@ -169,6 +169,7 @@ export default function TeklifWhatsapp({
               kurlar={kurlar}
               name="musteriKurWhatsapp"
               baslangicKur={kayitliKaynak === "ELLE" ? kayitliKur : null}
+              baslangicKaynak={kayitliKaynak}
               tutar={dovizTutar}
               baslik={`TL karşılığı hangi kurla hesaplansın? (1 ${paraBirimi} = ? TL)`}
               onKur={(kur, kaynak, yazi) => setKurBilgi({ kur, kaynak, yazi })}
