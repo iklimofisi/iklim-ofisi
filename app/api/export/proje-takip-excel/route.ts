@@ -18,6 +18,7 @@ export async function GET() {
         include: {
           musteri: true,
           teklifler: {
+            where: { arsivTarihi: null }, // Proje Takip sayfasıyla aynı: arşivdeki teklifler aktarılmaz
             include: {
               musteri: true,
               kalemler: { include: { marka: true }, orderBy: [{ sira: "asc" }, { id: "asc" }] },
@@ -29,7 +30,7 @@ export async function GET() {
         orderBy: { olusturmaTarihi: "desc" },
       }),
       prisma.teklif.findMany({
-        where: { projeId: null },
+        where: { projeId: null, arsivTarihi: null },
         include: {
           musteri: true,
           olusturanKullanici: true,
