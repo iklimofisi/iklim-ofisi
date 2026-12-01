@@ -248,7 +248,7 @@ export const CEVIRI_DE: Record<string, MakaleCevirisi> = {
       </ul>
 
       <h2>Ayen Aluminiumheizkörper</h2>
-      <p>Wir bei İklim Ofisi liefern und montieren Ayen Aluminiumheizkörper und Badheizkörper. Ayen-Heizkörper bestehen aus einer Legierung mit 98 % Aluminium und sind nach EN 442 und TSE zertifiziert; jeder Heizkörper wird einer Dichtheitsprüfung mit 15 bar unterzogen. 9 Paneelheizkörper- und 9 Badheizkörper-Serien sind in 30 Farben erhältlich.</p>
+      <p>Wir bei İklim Ofisi liefern und montieren Ayen Aluminiumheizkörper und Badheizkörper. Ayen-Heizkörper bestehen aus einer Legierung mit 98 % Aluminium und sind nach EN 442 und TSE zertifiziert; die Produkte haben 5 Jahre Garantie. 9 Paneelheizkörper-Serien und 14 Badheizkörper-Modelle sind in 56 Farben erhältlich.</p>
       <p>Modelle, Maße und Farben finden Sie auf unserer Seite <a href="/ayen">Ayen Aluminiumheizkörper</a>; den groben Wärmebedarf Ihrer Räume ermitteln Sie mit unserem <a href="/hesaplama">Leistungsrechner</a>. Für die genaue Gliederzahl fordern Sie eine <a href="/iletisim">Besichtigung</a> an.</p>
     `,
     sss: [

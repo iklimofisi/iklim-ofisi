@@ -248,7 +248,7 @@ export const CEVIRI_EN: Record<string, MakaleCevirisi> = {
       </ul>
 
       <h2>Ayen Aluminium Radiators</h2>
-      <p>At İklim Ofisi we supply and install Ayen aluminium radiators and towel radiators. Ayen radiators are made from 98% aluminium alloy and are EN 442 and TSE certified; every radiator undergoes a 15 bar leak test. 9 panel radiator and 9 towel radiator series are available in 30 colours.</p>
+      <p>At İklim Ofisi we supply and install Ayen aluminium radiators and towel radiators. Ayen radiators are made from 98% aluminium alloy and are EN 442 and TSE certified; products come with a 5-year warranty. 9 panel radiator series and 14 towel radiator models are available in 56 colours.</p>
       <p>For models, dimensions and colour options, see our <a href="/ayen">Ayen aluminium radiators</a> page, and use our <a href="/hesaplama">capacity calculator</a> to get a rough idea of your rooms' heating needs. For the exact number of sections, request a <a href="/iletisim">site survey</a>.</p>
     `,
     sss: [

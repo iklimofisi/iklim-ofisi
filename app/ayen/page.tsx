@@ -10,19 +10,21 @@ import { dilAl } from "@/lib/dil-sunucu";
 
 // -----------------------------------------------------------------------------
 // AYEN ALÜMİNYUM RADYATÖR SAYFASI (/ayen)
-// Değerler Ayen ürün kataloğundan alınmıştır (dilim başına ısıl güç: Δt 60, 90/70/20 °C).
+// Değerler Ayen 2027 ürün kataloğundan alınmıştır (dilim başına ısıl güç: Δt 60, 90/70/20 °C).
 // Görseller kataloğun ürün sayfalarından kesildi: public/ayen/
-// Sitede katalog PDF'i paylaşılmaz.
+// Katalog PDF'i (e-postayla da gönderilebilen sıkıştırılmış sürüm): public/kataloglar/ayen-urun-katalogu-2027.pdf
 // -----------------------------------------------------------------------------
 
 export const dynamic = "force-dynamic";
+
+const KATALOG = "/kataloglar/ayen-urun-katalogu-2027.pdf";
 
 
 // [ad, görsel, dilim genişliği mm, kalınlık mm, yükseklik aralığı, 600 mm yükseklikte dilim başına W]
 const PANEL: [string, string, number, number, string, number][] = [
   ["Class", "class", 100, 40, "270 – 1870", 151],
-  ["Orkide", "orkide", 80, 40, "270 – 1870", 122],
-  ["Lale", "lale", 50, 40, "270 – 1770", 98],
+  ["Orkide", "orkide", 80, 40, "270 – 1870", 137],
+  ["Lale", "lale", 50, 40, "270 – 1875", 100],
   ["Alya", "alya", 100, 60, "285 – 1885", 163],
   ["Electra", "electra", 100, 60, "285 – 1885", 163],
   ["Anka", "anka", 50, 60, "285 – 1885", 98],
@@ -37,7 +39,7 @@ const DILIM_GRUPLARI: [number, string[]][] = Array.from(
 ).sort((a, b) => a[0] - b[0]);
 const ODA_ISI_KAYBI = [1000, 1500, 2000, 2500, 3000];
 
-// [ad, görsel, yükseklik aralığı mm]
+// [ad, görsel, yükseklik aralığı mm] — yükseklik boşsa dekoratif model (katalogda ölçü tablosu yok)
 const HAVLUPAN: [string, string, string][] = [
   ["Stil", "stil", "690 – 1600"],
   ["Rigel", "rigel", "700 – 1665"],
@@ -48,18 +50,32 @@ const HAVLUPAN: [string, string, string][] = [
   ["Venüs", "venus", "740 – 1770"],
   ["Spica", "spica", "680 – 1800"],
   ["Star", "star", "705 – 1715"],
+  // 2027 kataloğuyla gelen dekoratif modeller
+  ["Castor", "castor", ""],
+  ["Zambak", "zambak", ""],
+  ["Leylak", "leylak", ""],
+  ["Begonvil", "begonvil", ""],
+  ["Yasemin", "yasemin", ""],
 ];
 
 
 // Renk kartelası (renkler katalogdaki örneklerden alınmıştır, ekranda yaklaşık görünür)
 const RENKLER: [string, string][] = [
-  ["RAL 9003", "#ECECE7"], ["RAL 9001", "#E9E0D2"], ["Süt beyaz", "#F2F0EB"], ["Kırık beyaz", "#F0EBE0"], ["RAL 1013", "#E3D9C6"],
-  ["RAL 1015", "#E7D2B5"], ["RAL 1019", "#A48F7A"], ["RAL 1035", "#908370"], ["RAL 1036", "#81653F"], ["RAL 3015", "#D9A0A6"],
-  ["RAL 5003", "#1F3855"], ["RAL 5013", "#0E2E4F"], ["RAL 5024", "#6093AC"], ["RAL 6003", "#50533C"], ["RAL 6038", "#1BB24B"],
-  ["RAL 7004", "#9B9B9B"], ["RAL 7006", "#766A5F"], ["RAL 7010", "#585C56"], ["RAL 7012", "#585E5F"], ["RAL 7022", "#4C4B45"],
-  ["RAL 7030", "#928E85"], ["RAL 7032", "#B5B0A1"], ["RAL 7044", "#BFB6AD"], ["Antrasit", "#393E42"], ["RAL 8007", "#70462B"],
-  ["Siyah", "#101011"], ["Krom", "linear-gradient(135deg,#d9d9d9,#8f8f8f 55%,#e6e6e6)"], ["Gold", "#CFB151"],
-  ["Açık ahşap", "repeating-linear-gradient(100deg,#b58a55 0 6px,#a37b47 6px 9px)"], ["Koyu ahşap", "repeating-linear-gradient(100deg,#93683a 0 6px,#7e5830 6px 9px)"],
+  ["RAL 1001", "#C6A472"], ["RAL 1003", "#F89D18"], ["RAL 1013", "#DCD2B8"], ["RAL 1015", "#E0C8A3"], ["RAL 1019", "#94806A"],
+  ["RAL 1023", "#F6AD19"], ["RAL 1028", "#F78D1F"], ["RAL 1036", "#6F5636"], ["RAL 2004", "#E74C1D"], ["RAL 3002", "#971F29"],
+  ["RAL 3015", "#D38C9D"], ["RAL 3020", "#BC2324"], ["RAL 4010", "#B72F7D"], ["RAL 5010", "#215283"], ["RAL 5012", "#3A8BB9"],
+  ["RAL 5013", "#1C3153"], ["RAL 5014", "#5B7793"], ["RAL 5024", "#5D8FA7"], ["RAL 6003", "#424935"], ["RAL 6011", "#5D7652"],
+  ["RAL 6017", "#4D7E3F"], ["RAL 6019", "#ACCF9E"], ["RAL 6020", "#2C3829"], ["RAL 6021", "#7A946D"], ["RAL 7004", "#8D8F90"],
+  ["RAL 7006", "#655C52"], ["RAL 7010", "#49514C"], ["RAL 7012", "#495154"], ["RAL 7013", "#47433A"], ["RAL 7016", "#2D3439"],
+  ["RAL 7022", "#3E3E3A"], ["RAL 7024", "#393E45"], ["RAL 7030", "#828178"], ["RAL 7032", "#A7A693"], ["RAL 7034", "#817B62"],
+  ["RAL 7035", "#B9BEB8"], ["RAL 7037", "#6A6F6F"], ["RAL 7039", "#5B5A53"], ["RAL 7040", "#8A9396"], ["RAL 7043", "#424646"],
+  ["RAL 7044", "#A9A99B"], ["RAL 8002", "#6A3E35"], ["RAL 8016", "#3E201B"], ["RAL 9001", "#E3DAC5"], ["RAL 9002", "#CFCFBF"],
+  ["RAL 9003", "#EBECEB"], ["RAL 9005", "#0D0E0F"], ["RAL 9006", "#939594"], ["RAL 9007", "#777975"], ["RAL 9010", "#ECE8D7"],
+  ["RAL 9016", "#EDECE2"], ["RAL 9018", "#BDC3B8"],
+  ["Gold", "linear-gradient(180deg,#f6e48a,#d6a93a 55%,#b9801f)"],
+  ["Açık ahşap", "repeating-linear-gradient(100deg,#c26124 0 6px,#a9521d 6px 9px)"],
+  ["Koyu ahşap", "repeating-linear-gradient(100deg,#69422d 0 6px,#563524 6px 9px)"],
+  ["Parlak eloksal", "linear-gradient(135deg,#f2f6f8,#a9b4ba 55%,#e6ecef)"],
 ];
 
 
@@ -67,7 +83,7 @@ const RENKLER: [string, string][] = [
 const tr = {
   metaBaslik: "Ayen Radyatör: Alüminyum Modeller, Ölçüler, Dilim Watt",
   metaAciklama:
-    "Ayen alüminyum radyatör: 9 panel radyatör, 9 havlupan, 30 renk. Model ölçüleri, dilim başına watt ve oda için kaç dilim gerektiği tablosu. Satış, montaj, teklif.",
+    "Ayen alüminyum radyatör: 9 panel radyatör, 14 havlupan, 56 renk. Model ölçüleri, dilim başına watt ve oda için kaç dilim gerektiği tablosu. Satış, montaj, teklif.",
   anahtar: [
     "Ayen radyatör",
     "Ayen alüminyum radyatör",
@@ -80,14 +96,14 @@ const tr = {
     "kaç dilim radyatör gerekir",
   ],
   ogBaslik: "Ayen Alüminyum Radyatör | İklim Ofisi",
-  ogAciklama: "Panel radyatör ve havlupan modelleri, 30 renk seçeneği. Satış, keşif ve montaj.",
+  ogAciklama: "Panel radyatör ve havlupan modelleri, 56 renk seçeneği. Satış, keşif ve montaj.",
   ogAlt: "Ayen alüminyum radyatör ve havlupan",
   oneCikanlar: [
     ["%98 alüminyum", "AlMgSi0,5 alaşımı, ekstrüzyonla tek parça profil"],
-    ["15 bar", "Her radyatör sızdırmazlık testinden geçer"],
-    ["90 °C · 10 bar", "Maksimum işletme sıcaklığı ve basıncı"],
+    ["5 yıl garanti", "Ürün ve hizmet garantisi"],
+    ["95 °C · 6 bar", "Maksimum çalışma sıcaklığı ve basıncı (havlupanda 7 bar)"],
     ["EN 442 · TSE", "Avrupa radyatör normu ve TSE belgesi"],
-    ["30 renk", "RAL renkleri, gold, krom ve ahşap desenleri"],
+    ["56 renk", "52 RAL rengi, gold, parlak eloksal ve ahşap desenleri"],
     ["Yerli üretim", "İstanbul'da üretilen Ayen markası"],
   ] as [string, string][],
   avantaj: [
@@ -103,15 +119,15 @@ const tr = {
   sss: [
     [
       "Ayen radyatör nasıl bir radyatördür?",
-      "Ayen, İstanbul'da üretilen yerli bir alüminyum radyatör ve havlupan markasıdır. Radyatörler %98 alüminyum (AlMgSi0,5) alaşımdan ekstrüzyonla tek parça profil olarak üretilir; EN 442 normuna uygundur ve TSE belgelidir. Her radyatör 15 bar sızdırmazlık testinden geçer.",
+      "Ayen, İstanbul'da üretilen yerli bir alüminyum radyatör ve havlupan markasıdır. Radyatörler %98 alüminyum (AlMgSi0,5) alaşımdan ekstrüzyonla tek parça profil olarak üretilir; EN 442 normuna uygundur ve TSE belgelidir. Ürünler 5 yıl garantilidir.",
     ],
     [
       "Ayen radyatör modelleri nelerdir?",
-      "Panel radyatörde 9 seri vardır: Class, Orkide, Lale, Alya, Electra, Anka, Heka, Açelya ve Akasya. Havlupanda da 9 model bulunur: Stil, Rigel, Elit, Capella, Luna, Vega, Venüs, Spica ve Star.",
+      "Panel radyatörde 9 seri vardır: Class, Orkide, Lale, Alya, Electra, Anka, Heka, Açelya ve Akasya. Havlupanda 14 model bulunur: Stil, Rigel, Elit, Capella, Luna, Vega, Venüs, Spica ve Star ile 2027'de gelen dekoratif Castor, Zambak, Leylak, Begonvil ve Yasemin.",
     ],
     [
       "Ayen radyatörün bir dilimi kaç watt ısı verir?",
-      "600 mm yükseklikte, Δt 60 koşulunda (90/70 °C su, 20 °C oda) dilim başına ısıl güç modele göre 98 W ile 163 W arasındadır. Örneğin Class ve Açelya 151 W, Alya ve Electra 163 W, Lale, Anka ve Heka 98 W verir.",
+      "600 mm yükseklikte, Δt 60 koşulunda (90/70 °C su, 20 °C oda) dilim başına ısıl güç modele göre 98 W ile 163 W arasındadır. Örneğin Class ve Açelya 151 W, Orkide 137 W, Alya ve Electra 163 W, Lale 100 W, Anka ve Heka 98 W verir.",
     ],
     [
       "Bir oda için kaç dilim radyatör gerekir?",
@@ -123,7 +139,7 @@ const tr = {
     ],
     [
       "Hangi renk seçenekleri var?",
-      "RAL renkleri, antrasit, siyah, gold, krom ve açık/koyu ahşap desenleri dahil 30 renk seçeneği vardır. Renkler elektrostatik toz boya ile uygulanır.",
+      "52 RAL rengi ile gold, parlak eloksal ve açık/koyu ahşap desenleri dahil 56 renk seçeneği vardır. Renkler elektrostatik toz boya ile uygulanır.",
     ],
     [
       "Ayen havlupan elektrikle çalışır mı?",
@@ -152,11 +168,12 @@ const tr = {
   sayfaYolu: "Sayfa yolu",
   rozet: "AYEN · ALÜMİNYUM RADYATÖR",
   h1: "Ayen Alüminyum Radyatör",
-  altBaslik: "Panel radyatör ve havlupan modelleri, 30 renk seçeneği.",
+  altBaslik: "Panel radyatör ve havlupan modelleri, 56 renk seçeneği.",
   giris:
-    "Hızlı ısınan, hafif ve uzun ömürlü alüminyum radyatörler. Konut, ofis, otel ve villalar için 9 panel radyatör ve 9 havlupan serisi; 300 mm'den 1900 mm'ye kadar yükseklik. Isı kaybı hesabına göre dilim sayısını belirliyor, radyatörü tesisatıyla birlikte satıyor ve monte ediyoruz.",
+    "Hızlı ısınan, hafif ve uzun ömürlü alüminyum radyatörler. Konut, ofis, otel ve villalar için 9 panel radyatör ve 14 havlupan modeli; 300 mm'den 1900 mm'ye kadar yükseklik. Isı kaybı hesabına göre dilim sayısını belirliyor, radyatörü tesisatıyla birlikte satıyor ve monte ediyoruz.",
   hizli: ["Panel Radyatörler", "Havlupanlar", "Renkler"],
   teklifDugme: "Fiyat Teklifi İsteyin →",
+  katalogDugme: "Ayen 2027 Kataloğu (PDF)",
   heroAlt: "Ahşap desenli Ayen Class alüminyum radyatör",
   prEtiket: "PANEL RADYATÖRLER",
   prBaslik: "9 dilimli alüminyum radyatör serisi",
@@ -176,12 +193,13 @@ const tr = {
   hvEtiket: "HAVLUPANLAR",
   hvBaslik: "Alüminyum havlupan modelleri",
   hvMetin:
-    "Banyolar için 9 farklı tasarım. Tüm modeller üstten, ortadan veya alttan bağlanabilir; yaz aylarında elektrikli ısıtıcı kiti ile de kullanılabilir.",
+    "Banyolar için 14 farklı tasarım: 9 klasik model ve 2027'de gelen 5 dekoratif model. Klasik modeller üstten, ortadan veya alttan bağlanabilir; havlupanlar yaz aylarında elektrikli ısıtıcı kiti ile de kullanılabilir.",
   yukseklikMm: (y: string) => `Yükseklik ${y} mm`,
+  dekoratif: "Dekoratif model · ölçü için sorun",
   naEtiket: "NEDEN ALÜMİNYUM RADYATÖR",
   naBaslik: "Hafif, hızlı ve uzun ömürlü",
   rkEtiket: "RENK SEÇENEKLERİ",
-  rkBaslik: "Dekorasyonunuza uygun 30 renk",
+  rkBaslik: "Dekorasyonunuza uygun 56 renk",
   rkMetin: "Renkler ekranda yaklaşık görünür; kesin renk için numune kartelasını gösteriyoruz.",
   sssBaslik: "Ayen radyatör hakkında merak edilenler",
   ilgili: [
@@ -211,7 +229,7 @@ type Metin = typeof tr;
 const en: Metin = {
   metaBaslik: "Ayen Aluminium Radiator and Towel Radiator Models | İklim Ofisi",
   metaAciklama:
-    "Ayen aluminium radiators: 9 panel radiator and 9 towel radiator models, 30 colours. Dimensions, watts per section and a table of how many sections a room needs.",
+    "Ayen aluminium radiators: 9 panel radiator and 14 towel radiator models, 56 colours. Dimensions, watts per section and a table of how many sections a room needs.",
   anahtar: [
     "Ayen radiator",
     "Ayen aluminium radiator",
@@ -223,14 +241,14 @@ const en: Metin = {
     "radiator sections calculation",
   ],
   ogBaslik: "Ayen Aluminium Radiators | İklim Ofisi",
-  ogAciklama: "Panel radiator and towel radiator models, 30 colour options. Supply, site survey and installation.",
+  ogAciklama: "Panel radiator and towel radiator models, 56 colour options. Supply, site survey and installation.",
   ogAlt: "Ayen aluminium radiators and towel radiators",
   oneCikanlar: [
     ["98% aluminium", "AlMgSi0.5 alloy, single-piece extruded profile"],
-    ["15 bar", "Every radiator undergoes a leak test"],
-    ["90 °C · 10 bar", "Maximum operating temperature and pressure"],
+    ["5-year warranty", "Product and service warranty"],
+    ["95 °C · 6 bar", "Maximum operating temperature and pressure (7 bar for towel radiators)"],
     ["EN 442 · TSE", "European radiator standard and TSE certificate"],
-    ["30 colours", "RAL colours, gold, chrome and wood finishes"],
+    ["56 colours", "52 RAL colours, gold, polished anodised and wood finishes"],
     ["Made in Türkiye", "Ayen brand manufactured in Istanbul"],
   ],
   avantaj: [
@@ -241,19 +259,19 @@ const en: Metin = {
     ["Suitable for every connection", "Side, bottom and diagonal connection; top, middle and bottom inlets on towel radiators."],
     ["Electrostatic powder coating", "Durable surface; towel radiators can also be used with an electric heater kit if desired."],
   ],
-  renkAdi: { "Süt beyaz": "Milk white", "Kırık beyaz": "Off-white", Antrasit: "Anthracite", Siyah: "Black", Krom: "Chrome", Gold: "Gold", "Açık ahşap": "Light wood", "Koyu ahşap": "Dark wood" },
+  renkAdi: { "Süt beyaz": "Milk white", "Kırık beyaz": "Off-white", Antrasit: "Anthracite", Siyah: "Black", Krom: "Chrome", Gold: "Gold", "Açık ahşap": "Light wood", "Koyu ahşap": "Dark wood", "Parlak eloksal": "Polished anodised" },
   sss: [
     [
       "What kind of radiator is Ayen?",
-      "Ayen is a Turkish aluminium radiator and towel radiator brand manufactured in Istanbul. The radiators are produced as single-piece extruded profiles from 98% aluminium (AlMgSi0.5) alloy; they comply with the EN 442 standard and are TSE certified. Every radiator undergoes a 15 bar leak test.",
+      "Ayen is a Turkish aluminium radiator and towel radiator brand manufactured in Istanbul. The radiators are produced as single-piece extruded profiles from 98% aluminium (AlMgSi0.5) alloy; they comply with the EN 442 standard and are TSE certified. Products come with a 5-year warranty.",
     ],
     [
       "Which Ayen radiator models are available?",
-      "There are 9 panel radiator series: Class, Orkide, Lale, Alya, Electra, Anka, Heka, Açelya and Akasya. There are also 9 towel radiator models: Stil, Rigel, Elit, Capella, Luna, Vega, Venüs, Spica and Star.",
+      "There are 9 panel radiator series: Class, Orkide, Lale, Alya, Electra, Anka, Heka, Açelya and Akasya. There are 14 towel radiator models: Stil, Rigel, Elit, Capella, Luna, Vega, Venüs, Spica and Star, plus the decorative Castor, Zambak, Leylak, Begonvil and Yasemin added in 2027.",
     ],
     [
       "How many watts does one section of an Ayen radiator deliver?",
-      "At a height of 600 mm and Δt 60 (90/70 °C water, 20 °C room), the heat output per section ranges from 98 W to 163 W depending on the model. For example, Class and Açelya deliver 151 W, Alya and Electra 163 W, and Lale, Anka and Heka 98 W.",
+      "At a height of 600 mm and Δt 60 (90/70 °C water, 20 °C room), the heat output per section ranges from 98 W to 163 W depending on the model. For example, Class and Açelya deliver 151 W, Orkide 137 W, Alya and Electra 163 W, Lale 100 W, and Anka and Heka 98 W.",
     ],
     [
       "How many radiator sections does a room need?",
@@ -265,7 +283,7 @@ const en: Metin = {
     ],
     [
       "Which colour options are available?",
-      "There are 30 colour options, including RAL colours, anthracite, black, gold, chrome and light/dark wood finishes. Colours are applied with electrostatic powder coating.",
+      "There are 56 colour options: 52 RAL colours plus gold, polished anodised and light/dark wood finishes. Colours are applied with electrostatic powder coating.",
     ],
     [
       "Do Ayen towel radiators work electrically?",
@@ -294,11 +312,12 @@ const en: Metin = {
   sayfaYolu: "Breadcrumb",
   rozet: "AYEN · ALUMINIUM RADIATORS",
   h1: "Ayen Aluminium Radiators",
-  altBaslik: "Panel radiator and towel radiator models, 30 colour options.",
+  altBaslik: "Panel radiator and towel radiator models, 56 colour options.",
   giris:
-    "Fast-heating, lightweight and durable aluminium radiators. 9 panel radiator and 9 towel radiator series for homes, offices, hotels and villas, in heights from 300 mm to 1900 mm. We determine the number of sections based on the heat loss calculation, and supply and install the radiators together with the piping.",
+    "Fast-heating, lightweight and durable aluminium radiators. 9 panel radiator series and 14 towel radiator models for homes, offices, hotels and villas, in heights from 300 mm to 1900 mm. We determine the number of sections based on the heat loss calculation, and supply and install the radiators together with the piping.",
   hizli: ["Panel Radiators", "Towel Radiators", "Colours"],
   teklifDugme: "Request a Price Quote →",
+  katalogDugme: "Ayen 2027 Catalogue (PDF)",
   heroAlt: "Wood-pattern Ayen Class aluminium radiator",
   prEtiket: "PANEL RADIATORS",
   prBaslik: "9 sectional aluminium radiator series",
@@ -318,12 +337,13 @@ const en: Metin = {
   hvEtiket: "TOWEL RADIATORS",
   hvBaslik: "Aluminium towel radiator models",
   hvMetin:
-    "9 different designs for bathrooms. All models can be connected at the top, middle or bottom, and can also be used with an electric heater kit in the summer months.",
+    "14 designs for bathrooms: 9 classic models and 5 decorative models added in 2027. Classic models can be connected at the top, middle or bottom; towel radiators can also be used with an electric heater kit in the summer months.",
   yukseklikMm: (y: string) => `Height ${y} mm`,
+  dekoratif: "Decorative model · ask for sizes",
   naEtiket: "WHY ALUMINIUM RADIATORS",
   naBaslik: "Lightweight, fast and durable",
   rkEtiket: "COLOUR OPTIONS",
-  rkBaslik: "30 colours to suit your interior",
+  rkBaslik: "56 colours to suit your interior",
   rkMetin: "Colours shown on screen are approximate; we show you the sample colour chart for the exact shade.",
   sssBaslik: "Common questions about Ayen radiators",
   ilgili: [
@@ -351,7 +371,7 @@ const en: Metin = {
 const de: Metin = {
   metaBaslik: "Ayen Aluminiumheizkörper und Badheizkörper | İklim Ofisi",
   metaAciklama:
-    "Ayen Aluminiumheizkörper: 9 Paneelheizkörper- und 9 Badheizkörper-Modelle, 30 Farben. Maße, Watt pro Glied und Tabelle, wie viele Glieder ein Raum braucht.",
+    "Ayen Aluminiumheizkörper: 9 Paneelheizkörper- und 14 Badheizkörper-Modelle, 56 Farben. Maße, Watt pro Glied und Tabelle, wie viele Glieder ein Raum braucht.",
   anahtar: [
     "Ayen Heizkörper",
     "Ayen Aluminiumheizkörper",
@@ -363,14 +383,14 @@ const de: Metin = {
     "Gliederzahl Heizkörper berechnen",
   ],
   ogBaslik: "Ayen Aluminiumheizkörper | İklim Ofisi",
-  ogAciklama: "Paneel- und Badheizkörper-Modelle, 30 Farben. Lieferung, Besichtigung und Montage.",
+  ogAciklama: "Paneel- und Badheizkörper-Modelle, 56 Farben. Lieferung, Besichtigung und Montage.",
   ogAlt: "Ayen Aluminiumheizkörper und Badheizkörper",
   oneCikanlar: [
     ["98 % Aluminium", "AlMgSi0,5-Legierung, einteiliges Strangpressprofil"],
-    ["15 bar", "Jeder Heizkörper wird auf Dichtheit geprüft"],
-    ["90 °C · 10 bar", "Maximale Betriebstemperatur und -druck"],
+    ["5 Jahre Garantie", "Produkt- und Servicegarantie"],
+    ["95 °C · 6 bar", "Maximale Betriebstemperatur und -druck (Badheizkörper 7 bar)"],
     ["EN 442 · TSE", "Europäische Heizkörpernorm und TSE-Zertifikat"],
-    ["30 Farben", "RAL-Farben, Gold, Chrom und Holzdekore"],
+    ["56 Farben", "52 RAL-Farben, Gold, Glanzeloxal und Holzdekore"],
     ["Made in Türkiye", "Marke Ayen, in Istanbul gefertigt"],
   ],
   avantaj: [
@@ -381,19 +401,19 @@ const de: Metin = {
     ["Für jeden Anschluss geeignet", "Seitlicher, unterer und diagonaler Anschluss; bei Badheizkörpern Anschluss oben, mittig und unten."],
     ["Elektrostatische Pulverbeschichtung", "Robuste Oberfläche; Badheizkörper auf Wunsch auch mit Elektroheizstab nutzbar."],
   ],
-  renkAdi: { "Süt beyaz": "Milchweiß", "Kırık beyaz": "Altweiß", Antrasit: "Anthrazit", Siyah: "Schwarz", Krom: "Chrom", Gold: "Gold", "Açık ahşap": "Helles Holz", "Koyu ahşap": "Dunkles Holz" },
+  renkAdi: { "Süt beyaz": "Milchweiß", "Kırık beyaz": "Altweiß", Antrasit: "Anthrazit", Siyah: "Schwarz", Krom: "Chrom", Gold: "Gold", "Açık ahşap": "Helles Holz", "Koyu ahşap": "Dunkles Holz", "Parlak eloksal": "Glanzeloxal" },
   sss: [
     [
       "Was für ein Heizkörper ist Ayen?",
-      "Ayen ist eine türkische Marke für Aluminiumheizkörper und Badheizkörper aus Istanbul. Die Heizkörper werden als einteilige Strangpressprofile aus 98 % Aluminium (AlMgSi0,5) gefertigt; sie entsprechen der Norm EN 442 und sind TSE-zertifiziert. Jeder Heizkörper wird einer Dichtheitsprüfung mit 15 bar unterzogen.",
+      "Ayen ist eine türkische Marke für Aluminiumheizkörper und Badheizkörper aus Istanbul. Die Heizkörper werden als einteilige Strangpressprofile aus 98 % Aluminium (AlMgSi0,5) gefertigt; sie entsprechen der Norm EN 442 und sind TSE-zertifiziert. Die Produkte haben 5 Jahre Garantie.",
     ],
     [
       "Welche Ayen-Modelle gibt es?",
-      "Bei den Paneelheizkörpern gibt es 9 Serien: Class, Orkide, Lale, Alya, Electra, Anka, Heka, Açelya und Akasya. Bei den Badheizkörpern gibt es ebenfalls 9 Modelle: Stil, Rigel, Elit, Capella, Luna, Vega, Venüs, Spica und Star.",
+      "Bei den Paneelheizkörpern gibt es 9 Serien: Class, Orkide, Lale, Alya, Electra, Anka, Heka, Açelya und Akasya. Bei den Badheizkörpern gibt es 14 Modelle: Stil, Rigel, Elit, Capella, Luna, Vega, Venüs, Spica und Star sowie die 2027 hinzugekommenen Designmodelle Castor, Zambak, Leylak, Begonvil und Yasemin.",
     ],
     [
       "Wie viel Watt liefert ein Glied eines Ayen-Heizkörpers?",
-      "Bei 600 mm Bauhöhe und Δt 60 (90/70 °C Wasser, 20 °C Raum) liegt die Wärmeleistung pro Glied je nach Modell zwischen 98 W und 163 W. Beispielsweise liefern Class und Açelya 151 W, Alya und Electra 163 W sowie Lale, Anka und Heka 98 W.",
+      "Bei 600 mm Bauhöhe und Δt 60 (90/70 °C Wasser, 20 °C Raum) liegt die Wärmeleistung pro Glied je nach Modell zwischen 98 W und 163 W. Beispielsweise liefern Class und Açelya 151 W, Orkide 137 W, Alya und Electra 163 W, Lale 100 W sowie Anka und Heka 98 W.",
     ],
     [
       "Wie viele Heizkörperglieder braucht ein Raum?",
@@ -405,7 +425,7 @@ const de: Metin = {
     ],
     [
       "Welche Farben gibt es?",
-      "Es gibt 30 Farben, darunter RAL-Farben, Anthrazit, Schwarz, Gold, Chrom sowie helle und dunkle Holzdekore. Die Farben werden als elektrostatische Pulverbeschichtung aufgetragen.",
+      "Es gibt 56 Farben: 52 RAL-Farben sowie Gold, Glanzeloxal und helle und dunkle Holzdekore. Die Farben werden als elektrostatische Pulverbeschichtung aufgetragen.",
     ],
     [
       "Funktionieren Ayen-Badheizkörper auch elektrisch?",
@@ -434,11 +454,12 @@ const de: Metin = {
   sayfaYolu: "Brotkrümelnavigation",
   rozet: "AYEN · ALUMINIUMHEIZKÖRPER",
   h1: "Ayen Aluminiumheizkörper",
-  altBaslik: "Paneel- und Badheizkörper-Modelle, 30 Farben.",
+  altBaslik: "Paneel- und Badheizkörper-Modelle, 56 Farben.",
   giris:
-    "Schnell aufheizende, leichte und langlebige Aluminiumheizkörper. 9 Paneelheizkörper- und 9 Badheizkörper-Serien für Wohnungen, Büros, Hotels und Villen, mit Bauhöhen von 300 mm bis 1900 mm. Wir ermitteln die Gliederzahl anhand der Heizlastberechnung und liefern und montieren die Heizkörper zusammen mit der Installation.",
+    "Schnell aufheizende, leichte und langlebige Aluminiumheizkörper. 9 Paneelheizkörper-Serien und 14 Badheizkörper-Modelle für Wohnungen, Büros, Hotels und Villen, mit Bauhöhen von 300 mm bis 1900 mm. Wir ermitteln die Gliederzahl anhand der Heizlastberechnung und liefern und montieren die Heizkörper zusammen mit der Installation.",
   hizli: ["Paneelheizkörper", "Badheizkörper", "Farben"],
   teklifDugme: "Preisangebot anfordern →",
+  katalogDugme: "Ayen Katalog 2027 (PDF, Türkisch/Englisch)",
   heroAlt: "Ayen Class Aluminiumheizkörper in Holzoptik",
   prEtiket: "PANEELHEIZKÖRPER",
   prBaslik: "9 Aluminium-Gliederheizkörper-Serien",
@@ -458,12 +479,13 @@ const de: Metin = {
   hvEtiket: "BADHEIZKÖRPER",
   hvBaslik: "Aluminium-Badheizkörper-Modelle",
   hvMetin:
-    "9 verschiedene Designs für Badezimmer. Alle Modelle lassen sich oben, mittig oder unten anschließen und in den Sommermonaten auch mit einem Elektroheizstab nutzen.",
+    "14 Designs für Badezimmer: 9 klassische Modelle und 5 Designmodelle aus 2027. Klassische Modelle lassen sich oben, mittig oder unten anschließen; Badheizkörper sind in den Sommermonaten auch mit einem Elektroheizstab nutzbar.",
   yukseklikMm: (y: string) => `Bauhöhe ${y} mm`,
+  dekoratif: "Designmodell · Maße auf Anfrage",
   naEtiket: "WARUM ALUMINIUMHEIZKÖRPER",
   naBaslik: "Leicht, schnell und langlebig",
   rkEtiket: "FARBAUSWAHL",
-  rkBaslik: "30 Farben passend zu Ihrer Einrichtung",
+  rkBaslik: "56 Farben passend zu Ihrer Einrichtung",
   rkMetin: "Die Farben werden am Bildschirm nur annähernd dargestellt; für den genauen Farbton zeigen wir Ihnen die Musterkarte.",
   sssBaslik: "Häufige Fragen zu Ayen-Heizkörpern",
   ilgili: [
@@ -595,10 +617,22 @@ export default function AyenPage() {
                   </a>
                 ))}
               </div>
-              <div className="pt-2">
+              <div className="pt-2 flex flex-col sm:flex-row gap-4">
                 <Link href={y("/iletisim")} className="inline-block px-8 py-4 rounded-lg bg-teal-700 text-white font-semibold text-sm hover:bg-teal-800 shadow-sm transition-all text-center">
                   {t.teklifDugme}
                 </Link>
+                <a
+                  href={KATALOG}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download="Ayen-Urun-Katalogu-2027.pdf"
+                  className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-lg font-semibold text-sm transition-all text-center bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                  </svg>
+                  {t.katalogDugme}
+                </a>
               </div>
             </div>
             <div className="relative w-full aspect-[8/5] rounded-2xl overflow-hidden border border-slate-200 shadow-xl bg-slate-100">
@@ -704,7 +738,7 @@ export default function AyenPage() {
                   </div>
                   <figcaption className="p-3">
                     <p className="text-sm font-bold text-slate-900">Ayen {ad}</p>
-                    <p className="text-[11px] text-slate-500">{t.yukseklikMm(yuk)}</p>
+                    <p className="text-[11px] text-slate-500">{yuk ? t.yukseklikMm(yuk) : t.dekoratif}</p>
                   </figcaption>
                 </figure>
               ))}

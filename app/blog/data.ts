@@ -308,7 +308,7 @@ export const MAKALELER: Makale[] = [
       </ul>
 
       <h2>Ayen Alüminyum Radyatörler</h2>
-      <p>İklim Ofisi olarak Ayen alüminyum radyatör ve havlupanların satışını ve montajını yapıyoruz. Ayen radyatörler %98 alüminyum alaşımdan üretilir, EN 442 ve TSE belgelidir; her radyatör 15 bar sızdırmazlık testinden geçer. 9 panel radyatör ve 9 havlupan serisi, 30 renk seçeneğiyle sunulur.</p>
+      <p>İklim Ofisi olarak Ayen alüminyum radyatör ve havlupanların satışını ve montajını yapıyoruz. Ayen radyatörler %98 alüminyum alaşımdan üretilir, EN 442 ve TSE belgelidir; ürünler 5 yıl garantilidir. 9 panel radyatör serisi ve 14 havlupan modeli, 56 renk seçeneğiyle sunulur.</p>
       <p>Model, ölçü ve renk seçenekleri için <a href="/ayen">Ayen alüminyum radyatör</a> sayfamıza bakabilir, odalarınızın ısı ihtiyacını kabaca görmek için <a href="/hesaplama">kapasite hesaplama</a> aracımızı kullanabilirsiniz. Kesin dilim sayısı için <a href="/iletisim">keşif</a> isteyin.</p>
     `,
     sss: [
