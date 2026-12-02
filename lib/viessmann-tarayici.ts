@@ -40,30 +40,42 @@ export type ViessmannDosyaOkuma = ViessmannOkuma & { dosya: string; gorseller: s
 function onIsle(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const veri = ctx.getImageData(0, 0, w, h);
   const p = veri.data;
-  const gri = new Uint8ClampedArray(w * h);
-  for (let i = 0, j = 0; j < gri.length; i += 4, j++) gri[j] = Math.min(p[i], p[i + 1], p[i + 2]);
-  // Koyu piksellerin toplam tablosu (kutu ortalaması için)
-  const W = w + 1;
-  const top = new Uint32Array(W * (h + 1));
-  for (let y = 0; y < h; y++) {
-    let satir = 0;
-    for (let x = 0; x < w; x++) {
-      satir += gri[y * w + x] < 128 ? 1 : 0;
-      top[(y + 1) * W + x + 1] = top[y * W + x + 1] + satir;
+  // Koyu piksel sayısı 4×4 bloklar hâlinde tutulur (tam çözünürlükte toplam tablosu ~32 MB bellek ister)
+  const B = 4;
+  const bw = Math.ceil(w / B);
+  const bh = Math.ceil(h / B);
+  const W = bw + 1;
+  const koyu = new Uint32Array(W * (bh + 1));
+  const adet = new Uint32Array(W * (bh + 1));
+  for (let by = 0; by < bh; by++) {
+    let sk = 0;
+    let sa = 0;
+    for (let bx = 0; bx < bw; bx++) {
+      for (let y = by * B; y < Math.min(h, by * B + B); y++)
+        for (let x = bx * B; x < Math.min(w, bx * B + B); x++) {
+          const i = (y * w + x) * 4;
+          sk += Math.min(p[i], p[i + 1], p[i + 2]) < 128 ? 1 : 0;
+          sa += 1;
+        }
+      koyu[(by + 1) * W + bx + 1] = koyu[by * W + bx + 1] + sk;
+      adet[(by + 1) * W + bx + 1] = adet[by * W + bx + 1] + sa;
     }
   }
-  const r = Math.round((61 * OLCEK) / 4 / 2);
+  const r = Math.max(1, Math.round((61 * OLCEK) / 4 / 2 / B));
   for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - r);
-    const y1 = Math.min(h, y + r + 1);
+    const by = (y / B) | 0;
+    const y0 = Math.max(0, by - r);
+    const y1 = Math.min(bh, by + r + 1);
     for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - r);
-      const x1 = Math.min(w, x + r + 1);
-      const koyu = top[y1 * W + x1] - top[y0 * W + x1] - top[y1 * W + x0] + top[y0 * W + x0];
-      const j = y * w + x;
-      const g = koyu * 2 > (y1 - y0) * (x1 - x0) ? 255 - gri[j] : gri[j];
-      const i = j * 4;
-      p[i] = p[i + 1] = p[i + 2] = g;
+      const bx = (x / B) | 0;
+      const x0 = Math.max(0, bx - r);
+      const x1 = Math.min(bw, bx + r + 1);
+      const k = koyu[y1 * W + x1] - koyu[y0 * W + x1] - koyu[y1 * W + x0] + koyu[y0 * W + x0];
+      const n = adet[y1 * W + x1] - adet[y0 * W + x1] - adet[y1 * W + x0] + adet[y0 * W + x0];
+      const i = (y * w + x) * 4;
+      const g = Math.min(p[i], p[i + 1], p[i + 2]);
+      const d = k * 2 > n ? 255 - g : g;
+      p[i] = p[i + 1] = p[i + 2] = d;
       p[i + 3] = 255;
     }
   }

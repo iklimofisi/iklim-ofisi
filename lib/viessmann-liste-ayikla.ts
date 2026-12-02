@@ -64,7 +64,7 @@ export function sayiOku(s: string): number | null {
   const n = Number(m[1].replace(/[.,]/g, ""));
   return Number.isFinite(n) && n > 0 ? n : null;
 }
-const sayiMi = (s: string) => /^\(?₺?\d{1,3}(?:[.,]\d{3})+/.test(s.replace(/\s+/g, "")) || /^\d{4,7}(?:[^\d]|$)/.test(s.replace(/\s+/g, ""));
+const sayiMi = (s: string) => /^₺?\d{1,3}(?:[.,]\d{3})+(?![\d])/.test(s.trim());
 const btuMu = (s: string) => /^[\(\[]?(B|8)?T?U[\)\]]?$|^BTU|^[B8S]TU|^BT$/i.test(s.replace(/[^A-Za-z0-9()[\]]/g, "")) && /[TU]/i.test(s);
 export const tlYaz = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 0 });
 
@@ -243,7 +243,7 @@ type Fiyat = { kutu: OcrKutu; deger: number; secenek: number[]; ocr: boolean; uy
 
 function fiyatlar(s: ViessmannSayfa, kap: Kapasite[]): Fiyat[] {
   const sonuc: Fiyat[] = [];
-  // 1) Yazı katmanındaki sayılar kesindir
+  // 1) Yazı katmanındaki sayılar kesindir (yalnız binlik ayraçlı fiyat yazımı: telefon numarası gibi sayılar alınmaz)
   for (const k of s.metin) {
     const n = sayiOku(k.s);
     if (n === null || n < 1000 || n > 10_000_000 || !sayiMi(k.s)) continue;

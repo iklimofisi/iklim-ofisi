@@ -151,7 +151,9 @@ export default function ToptanFiyatListesi({
       try {
         if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") throw new Error("PDF dosyası seçin.");
         if (f.size > 40 * 1024 * 1024) throw new Error("Dosya çok büyük (40 MB üstü).");
-        const r = await viessmannPdfOku(f, setIlerleme);
+        let r = await viessmannPdfOku(f, setIlerleme);
+        // İlk okumada (dil dosyaları yeni inmişken) sonuç boş gelebiliyor: bir kez daha okunur
+        if (!r.urunler.length) r = await viessmannPdfOku(f, (m) => setIlerleme(`Tekrar okunuyor — ${m}`));
         if (!r.urunler.length) throw new Error(r.uyarilar[0] ?? "PDF'te fiyat bulunamadı.");
         const yeni: VDosya = {
           anahtar: vId(),
@@ -178,7 +180,11 @@ export default function ToptanFiyatListesi({
         setVDosyalar((l) => [...l.filter((d) => d.grup !== yeni.grup), yeni]);
         setVOnay(false);
       } catch (e) {
-        hatalar.push({ dosya: f.name, hata: e instanceof Error ? e.message : "PDF okunamadı." });
+        const m = e instanceof Error ? e.message : "PDF okunamadı.";
+        hatalar.push({
+          dosya: f.name,
+          hata: /allocation|memory|bellek/i.test(m) ? "Tarayıcının belleği yetmedi. Sayfayı yenileyip PDF'leri tek tek yükleyin." : m,
+        });
       }
     }
     setOkunuyor(null);
@@ -1125,10 +1131,10 @@ function ViessmannOnizleme({
                       return (
                         <Fragment key={r.id}>
                           <tr className={`border-t border-hat/60 align-top ${!r.onay ? "bg-amber-50" : ""} ${sec ? "outline outline-2 outline-soguk/50" : ""}`}>
-                            <td className="py-1 pr-2 min-w-[9rem]">
+                            <td className="py-1 pr-2 w-40 min-w-[8rem]">
                               <input value={r.tip} disabled={kilitli} maxLength={60} onChange={(e) => satirGuncelle(d.anahtar, r.id, { tip: e.target.value })} className={kucukKutu} />
                             </td>
-                            <td className="py-1 pr-2 min-w-[12rem]">
+                            <td className="py-1 pr-2 min-w-[15rem]">
                               <input value={r.ad} disabled={kilitli} maxLength={200} onChange={(e) => satirGuncelle(d.anahtar, r.id, { ad: e.target.value })} className={kucukKutu} />
                             </td>
                             <td className="py-1 px-1">
