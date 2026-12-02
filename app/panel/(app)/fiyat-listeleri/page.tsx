@@ -3,8 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { fiyatListesiOlustur, fiyatListesiKopyala, fiyatListesiSil, kayaFiyatListesiGuncelle, hazirListeEkle, hazirListeTamamla } from "@/lib/actions";
 import { HAZIR_LISTELER } from "@/lib/hazir-listeler";
 import { kaynakDurumOku, kayaDurumOzeti } from "@/lib/kaya-fiyat";
-import { toptanListeOlustur, baranListeOlustur } from "@/lib/toptan-actions";
-import { TOPTAN_KAYNAK, TOPTAN_BASLIK, BARAN_KAYNAK, toptanDurumOku } from "@/lib/toptan-fiyat";
+import { toptanListeOlustur, baranListeOlustur, viessmannListeOlustur } from "@/lib/toptan-actions";
+import { TOPTAN_KAYNAK, TOPTAN_BASLIK, BARAN_KAYNAK, VIESSMANN_KAYNAK, toptanDurumOku } from "@/lib/toptan-fiyat";
 import HizliAramaListesi from "@/components/HizliAramaListesi";
 import KaydetButonu from "@/components/KaydetButonu";
 import { FIYAT_SUTUN_KALIPLARI, ikiFiyatli, iskontoKapsamGecerli } from "@/lib/fiyat-listesi";
@@ -49,6 +49,7 @@ export default async function FiyatListeleriSayfasi() {
   const kayaVar = listeler.some((l) => l.kaynak === "KAYA");
   const toptanVar = listeler.some((l) => l.kaynak === TOPTAN_KAYNAK);
   const baranVar = listeler.some((l) => l.kaynak === BARAN_KAYNAK);
+  const viessmannVar = listeler.some((l) => l.kaynak === VIESSMANN_KAYNAK);
 
   const dugme = "focus-ring text-xs text-metin/50 hover:text-soguk-dim font-medium";
 
@@ -196,6 +197,24 @@ export default async function FiyatListeleriSayfasi() {
           </form>
         </div>
       )}
+
+      {!viessmannVar && (
+        <div className="bg-soguk-light/40 border border-soguk/30 rounded-lg p-5 mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm">
+            <p className="font-medium text-metin">Viessmann Klima Fiyat Listesi (Kaya Klima · Split ve Ticari klima)</p>
+            <p className="text-xs text-metin/60 mt-0.5">
+              Kaya Klima&apos;nın aylık Viessmann PDF&apos;leri panelden yüklenir; yenisi geldikçe aynı yerden güncellenir. PDF&apos;teki nakit ve kart
+              fiyatları alış fiyatınız olarak yalnız panelde görünür; müşteriye giden PDF&apos;te kâr eklenmiş satış fiyatı ve sizin firma bilgileriniz çıkar,
+              Kaya Klima adı geçmez.
+            </p>
+          </div>
+          <form action={viessmannListeOlustur}>
+            <KaydetButonu basari={null} bekleme="Oluşturuluyor…">
+              Listeyi oluştur
+            </KaydetButonu>
+          </form>
+        </div>
+      )}
       </>
       )}
 
@@ -217,6 +236,10 @@ export default async function FiyatListeleriSayfasi() {
                   ) : l.kaynak === BARAN_KAYNAK ? (
                     <span className="mr-2 inline-block rounded bg-soguk-light text-soguk-dim border border-soguk/30 px-1.5 text-[10px] font-semibold align-middle">
                       BARAN ISI FİYAT LİSTESİ
+                    </span>
+                  ) : l.kaynak === VIESSMANN_KAYNAK ? (
+                    <span className="mr-2 inline-block rounded bg-soguk-light text-soguk-dim border border-soguk/30 px-1.5 text-[10px] font-semibold align-middle">
+                      VIESSMANN · KAYA KLİMA PDF
                     </span>
                   ) : l.kaynak ? (
                     <span className="mr-2 inline-block rounded bg-soguk-light text-soguk-dim border border-soguk/30 px-1.5 text-[10px] font-semibold align-middle">
@@ -246,7 +269,16 @@ export default async function FiyatListeleriSayfasi() {
                     </p>
                   );
                 })()}
-                {l.kaynak && l.kaynak !== TOPTAN_KAYNAK && l.kaynak !== BARAN_KAYNAK && (() => {
+                {l.kaynak === VIESSMANN_KAYNAK && (() => {
+                  const m = toptanDurumOku(l.kaynakDurum, l.kaynak).markalar[0];
+                  const gruplar = m?.gruplar ?? [];
+                  return (
+                    <p className="text-[11px] mt-0.5 text-metin/50 whitespace-normal">
+                      {gruplar.length ? gruplar.map((g) => `${g.grup} ${g.tarih || "—"}`).join(" · ") : "Henüz Viessmann listesi yüklenmedi"}
+                    </p>
+                  );
+                })()}
+                {l.kaynak && l.kaynak !== TOPTAN_KAYNAK && l.kaynak !== BARAN_KAYNAK && l.kaynak !== VIESSMANN_KAYNAK && (() => {
                   const o = kayaDurumOzeti(kaynakDurumOku(l.kaynakDurum));
                   const renk = { yesil: "text-emerald-700", turuncu: "text-amber-700", sari: "text-amber-700", kirmizi: "text-sicak-dim" }[o.renk];
                   const isaret = { yesil: "✓", turuncu: "●", sari: "!", kirmizi: "⚠" }[o.renk];

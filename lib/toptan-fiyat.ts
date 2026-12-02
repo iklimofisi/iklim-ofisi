@@ -21,7 +21,12 @@ export const TOPTAN_MARKALAR = ["Sakura", "Bosch", "Carrier"] as const;
 // PDF'te başlık, firma ve iletişim bilgileri bizimdir.
 export const BARAN_KAYNAK = "BARAN";
 export const BARAN_BASLIK = "İklimOfisi Fiyat Listesi";
-export const toptanKaynakMi = (k: string | null | undefined) => k === TOPTAN_KAYNAK || k === BARAN_KAYNAK;
+// Viessmann listesi (Kaya Klima'nın Split ve Ticari klima PDF'leri; tarayıcıda okunur) aynı düzenle
+// çalışır: tek marka "Viessmann", her PDF kendi ürün grubunu ("Split Klima", "Ticari Klima") yeniler.
+export const VIESSMANN_KAYNAK = "VIESSMANN";
+export const VIESSMANN_BASLIK = "Viessmann Klima Fiyat Listesi";
+export const VIESSMANN_MARKA = "Viessmann";
+export const toptanKaynakMi = (k: string | null | undefined) => k === TOPTAN_KAYNAK || k === BARAN_KAYNAK || k === VIESSMANN_KAYNAK;
 export const TOPTAN_VARSAYILAN_YUVARLAMA = 10;
 
 export type ToptanMarka = {
@@ -31,7 +36,10 @@ export type ToptanMarka = {
   yuklenme: string; // ISO
   urunler: NetsaUrun[];
   notlar: NetsaNot[];
+  // Viessmann: her ürün grubunun (ayrı PDF) liste tarihi ve dosyası; yalnız yüklenen grup yenilenir
+  gruplar?: ToptanGrupBilgisi[];
 };
+export type ToptanGrupBilgisi = { grup: string; tarih: string; dosya: string; yuklenme: string };
 
 export type ToptanDegisiklik = {
   tur: "DEGISEN" | "YENI" | "CIKAN";
@@ -141,8 +149,22 @@ export function notAyarOku(v: unknown): ToptanNotAyar {
   return { gizli: liste(o.gizli, 1000), ekler: liste(o.ekler, 300) };
 }
 
+// Viessmann grup bilgilerini güvenle okur
+export function grupBilgileriOku(v: unknown): ToptanGrupBilgisi[] {
+  if (!Array.isArray(v)) return [];
+  const sonuc: ToptanGrupBilgisi[] = [];
+  for (const g of v.slice(0, 30)) {
+    if (!g || typeof g !== "object") continue;
+    const o = g as Record<string, unknown>;
+    const grup = metin(o.grup, 120).replace(/[\r\n]+/g, " ").trim();
+    if (!grup || sonuc.some((x) => x.grup === grup)) continue;
+    sonuc.push({ grup, tarih: metin(o.tarih, 20).trim(), dosya: metin(o.dosya, 200).trim(), yuklenme: metin(o.yuklenme, 40) });
+  }
+  return sonuc;
+}
+
 export function toptanDurumOku(json: string | null | undefined, kaynak?: string | null): ToptanDurum {
-  const serbest = kaynak === BARAN_KAYNAK;
+  const serbest = kaynak === BARAN_KAYNAK || kaynak === VIESSMANN_KAYNAK;
   const d = bosToptanDurum();
   let v: Record<string, unknown>;
   try {
@@ -163,6 +185,7 @@ export function toptanDurumOku(json: string | null | undefined, kaynak?: string 
         yuklenme: metin(m.yuklenme, 40),
         urunler: netsaUrunleriOku(m.urunler, marka),
         notlar: netsaNotlariOku(m.notlar),
+        ...(Array.isArray(m.gruplar) ? { gruplar: grupBilgileriOku(m.gruplar) } : {}),
       });
     }
   d.markalar = markaSirala(d.markalar);

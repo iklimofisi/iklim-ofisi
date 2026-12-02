@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { fiyatListesiAyarKaydet, fiyatListesiSecimdenKopyala } from "@/lib/actions";
 import { toptanPdfOku, toptanListeUygula, toptanKarKaydet, toptanNotlariKaydet } from "@/lib/toptan-actions";
@@ -15,17 +15,24 @@ import {
   toptanSatis,
   karOku,
   markaSirala,
+  urunGrubu,
+  VIESSMANN_MARKA,
   type ToptanDurum,
   type ToptanDegisiklik,
   type ToptanNotGrubu,
 } from "@/lib/toptan-fiyat";
 import type { NetsaSonuc } from "@/lib/netsa-ayikla";
 import { baranAyikla } from "@/lib/baran-ayikla";
+import { viessmannPdfOku } from "@/lib/viessmann-tarayici";
+import { tlYaz } from "@/lib/viessmann-liste-ayikla";
 
 // -----------------------------------------------------------------------------
 // İKLİMOFİSİ TOPTAN FİYAT LİSTESİ (Netsa: Sakura, Bosch, Carrier — tek liste)
 // Aynı sayfa Baran Isı listesi için de kullanılır (kaynak="BARAN"): Baran'ın HTML dosyası
 // tarayıcıda okunur (dosya büyük; sunucuya yalnız okunan ürünler gider), dosya tüm markaları getirir.
+// Viessmann listesi (kaynak="VIESSMANN"): Kaya Klima'nın Split / Ticari klima PDF'leri tarayıcıda
+// görüntüden okunur (OCR); okunan satırlar önizlemede düzenlenir ve PDF görüntüsüyle karşılaştırılıp
+// onaylanmadan liste güncellenmez. Her PDF yalnız kendi ürün grubunu yeniler.
 // Her ay Netsa'nın PDF'leri buradan yüklenir; okunan fiyatlar ALIŞ fiyatımızdır ve
 // yalnız bu sayfada görünür. Müşteriye giden PDF'te yalnız satış fiyatı (alış + kâr %) çıkar.
 // -----------------------------------------------------------------------------
@@ -44,6 +51,29 @@ export type ToptanSatir = {
 };
 
 type Okunan = { dosya: string; sonuc: NetsaSonuc };
+
+// Viessmann önizlemesinde düzenlenen satır (fiyatlar metin: kullanıcı "21.500" yazar)
+type VSatir = {
+  id: string;
+  tip: string; // bölüm adının grup sonrası kısmı ("Kaset Tipi", "Vitoclima 100-S/HE")
+  ad: string;
+  nakit: string;
+  kart: string;
+  kontrol: string[];
+  secenek: number[];
+  secenek2: number[];
+  onay: boolean; // işaretli satır kullanıcı tarafından PDF ile karşılaştırıldı
+  sayfa: number;
+  kutu: { x0: number; y0: number; x1: number; y1: number } | null;
+};
+type VDosya = { anahtar: string; dosya: string; grup: string; tarih: string; ocr: boolean; satirlar: VSatir[]; gorseller: string[]; uyarilar: string[] };
+const tlOku = (s: string) => {
+  const t = s.replace(/[\s₺]|TL/gi, "").replace(/\./g, "").replace(",", ".");
+  const n = Number(t);
+  return t && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+};
+let vSayac = 0;
+const vId = () => `v${Date.now().toString(36)}${(vSayac++).toString(36)}`;
 
 const sade = (m: string) =>
   m.toLocaleLowerCase("tr-TR").replace(/ı/g, "i").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ö/g, "o").replace(/ç/g, "c");
@@ -66,10 +96,11 @@ export default function ToptanFiyatListesi({
   durum: ToptanDurum;
   satirlar: ToptanSatir[];
   notGruplari: ToptanNotGrubu[];
-  kaynak?: "NETSA" | "BARAN";
+  kaynak?: "NETSA" | "BARAN" | "VIESSMANN";
 }) {
   const router = useRouter();
   const baran = kaynak === "BARAN";
+  const viessmann = kaynak === "VIESSMANN";
   const tl = (n: number | null | undefined) => (n && n > 0 ? flParaYaz(n, liste.paraBirimi) : FIYAT_SORUNUZ);
 
   // ---------------- PDF YÜKLEME ----------------
@@ -107,9 +138,111 @@ export default function ToptanFiyatListesi({
     }
   }
 
+  // Viessmann: PDF'ler tarayıcıda görüntüden okunur; her dosya kendi grubunu getirir
+  const [vDosyalar, setVDosyalar] = useState<VDosya[]>([]);
+  const [vOnay, setVOnay] = useState(false);
+  const [ilerleme, setIlerleme] = useState("");
+  async function viessmannDosyalariOku(dosyalar: File[]) {
+    setUygulaHata(null);
+    const hatalar: { dosya: string; hata: string }[] = [];
+    for (const f of dosyalar) {
+      setOkunuyor(f.name);
+      setIlerleme("");
+      try {
+        if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") throw new Error("PDF dosyası seçin.");
+        if (f.size > 40 * 1024 * 1024) throw new Error("Dosya çok büyük (40 MB üstü).");
+        const r = await viessmannPdfOku(f, setIlerleme);
+        if (!r.urunler.length) throw new Error(r.uyarilar[0] ?? "PDF'te fiyat bulunamadı.");
+        const yeni: VDosya = {
+          anahtar: vId(),
+          dosya: r.dosya,
+          grup: r.grup,
+          tarih: r.tarih,
+          ocr: r.urunler.some((u) => u.ocr),
+          gorseller: r.gorseller,
+          uyarilar: r.uyarilar,
+          satirlar: r.urunler.map((u) => ({
+            id: vId(),
+            tip: u.bolum.split(" · ").slice(1).join(" · "),
+            ad: u.ad,
+            nakit: tlYaz(u.alis),
+            kart: tlYaz(u.alis2),
+            kontrol: u.kontrol,
+            secenek: u.secenek,
+            secenek2: u.secenek2,
+            onay: !u.kontrol.length,
+            sayfa: u.sayfa,
+            kutu: u.kutu,
+          })),
+        };
+        setVDosyalar((l) => [...l.filter((d) => d.grup !== yeni.grup), yeni]);
+        setVOnay(false);
+      } catch (e) {
+        hatalar.push({ dosya: f.name, hata: e instanceof Error ? e.message : "PDF okunamadı." });
+      }
+    }
+    setOkunuyor(null);
+    setIlerleme("");
+    setOkumaHatalari(hatalar);
+    if (dosyaRef.current) dosyaRef.current.value = "";
+  }
+  // Düzenlenen satırlardan sunucuya gidecek tek "Viessmann" listesi
+  const vSorunlar = useMemo(() => {
+    const l: string[] = [];
+    const gruplar = vDosyalar.map((d) => d.grup.trim());
+    if (gruplar.some((g) => !g)) l.push("Ürün grubu adı boş bırakılamaz.");
+    if (new Set(gruplar).size !== gruplar.length) l.push("İki dosyaya aynı ürün grubu adı verilmiş; grup adlarını ayırın.");
+    if (gruplar.some((g) => g.includes(" · "))) l.push("Ürün grubu adında \" · \" kullanılamaz.");
+    const adlar = new Set<string>();
+    for (const d of vDosyalar)
+      for (const r of d.satirlar) {
+        const ad = `${d.grup.trim()} · ${r.tip.trim()}|${r.ad.trim()}`.toLocaleLowerCase("tr-TR");
+        if (!r.ad.trim()) l.push(`${d.grup}: ürün adı boş satır var.`);
+        else if (adlar.has(ad)) l.push(`${d.grup}: "${r.ad}" iki kez yazılmış.`);
+        adlar.add(ad);
+        if (tlOku(r.nakit) === null || tlOku(r.kart) === null) l.push(`${d.grup}: "${r.ad || "adsız satır"}" için nakit ve kart fiyatı girilmeli.`);
+        if (!r.onay) l.push(`${d.grup}: "${r.ad || "adsız satır"}" işaretli; PDF ile karşılaştırıp "Doğru" deyin ya da düzeltin.`);
+      }
+    if (vDosyalar.some((d) => !d.satirlar.length)) l.push("Ürünü kalmayan dosyayı çıkarın.");
+    return [...new Set(l)];
+  }, [vDosyalar]);
+  const vOcr = vDosyalar.some((d) => d.ocr);
+  const vOkunanlar = useMemo<Okunan[]>(
+    () =>
+      vDosyalar.length
+        ? [
+            {
+              dosya: vDosyalar.map((d) => d.dosya).join(" · "),
+              sonuc: {
+                marka: VIESSMANN_MARKA,
+                tarih: vDosyalar.map((d) => d.tarih.trim()).filter(Boolean).join(" · ").slice(0, 20),
+                urunler: vDosyalar.flatMap((d) =>
+                  d.satirlar
+                    .filter((r) => r.ad.trim() && tlOku(r.nakit) !== null && tlOku(r.kart) !== null)
+                    .map((r) => ({
+                      marka: VIESSMANN_MARKA,
+                      bolum: [d.grup.trim(), r.tip.trim()].filter(Boolean).join(" · "),
+                      kod: "",
+                      ad: r.ad.trim(),
+                      aciklama: "",
+                      alis: tlOku(r.nakit)!,
+                      alis2: tlOku(r.kart)!,
+                    }))
+                ),
+                notlar: [],
+                uyarilar: [],
+              },
+            },
+          ]
+        : [],
+    [vDosyalar]
+  );
+  const okunanlarTum = viessmann ? vOkunanlar : okunanlar;
+
   async function dosyalariOku(dosyalar: FileList | null) {
     if (!dosyalar?.length) return;
     if (baran) return baranDosyasiOku(dosyalar[0]);
+    if (viessmann) return viessmannDosyalariOku(Array.from(dosyalar));
     setUygulaHata(null);
     const hatalar: { dosya: string; hata: string }[] = [];
     let yeni = [...okunanlar];
@@ -133,17 +266,23 @@ export default function ToptanFiyatListesi({
   }
 
   // Önizleme: yüklenen her marka için mevcut listeye göre değişiklikler (alış fiyatı)
+  // Viessmann: yalnız yüklenen ürün grupları karşılaştırılır (diğer gruplar olduğu gibi kalır)
   const onizleme = useMemo(
     () =>
-      okunanlar.map((o) => {
-        const eski = durum.markalar.find((m) => m.marka === o.sonuc.marka);
+      okunanlarTum.map((o) => {
+        const ham = durum.markalar.find((m) => m.marka === o.sonuc.marka);
+        const gruplar = new Set(o.sonuc.urunler.map((u) => urunGrubu(u.bolum)));
+        const suzulen = viessmann && ham ? { ...ham, urunler: ham.urunler.filter((u) => gruplar.has(urunGrubu(u.bolum))) } : ham;
+        const eski = suzulen && suzulen.urunler.length ? suzulen : undefined;
         const d = toptanDegisiklikler(eski?.urunler ?? [], o.sonuc.urunler);
         return { ...o, eski, degisiklikler: eski ? d : [] };
       }),
-    [okunanlar, durum.markalar]
+    [okunanlarTum, durum.markalar, viessmann]
   );
   // Kârı girilmesi gereken markalar: listede kalacak tüm markalar (Baran: dosyadaki markalar)
-  const kalacakMarkalar = baran
+  const kalacakMarkalar = viessmann
+    ? [VIESSMANN_MARKA]
+    : baran
     ? okunanlar.map((o) => o.sonuc.marka)
     : markaSirala([
         ...durum.markalar.map((m) => ({ marka: m.marka })),
@@ -158,9 +297,17 @@ export default function ToptanFiyatListesi({
     setUygulaHata(null);
     baslat(async () => {
       try {
-        const r = await toptanListeUygula({ listeId: liste.id, markalar: okunanlar, kar: karlar, yuvarlama });
+        const r = await toptanListeUygula({
+          listeId: liste.id,
+          markalar: okunanlarTum,
+          kar: karlar,
+          yuvarlama,
+          ...(viessmann ? { gruplar: vDosyalar.map((d) => ({ grup: d.grup.trim(), tarih: d.tarih.trim(), dosya: d.dosya })) } : {}),
+        });
         if (r.basarili) {
           setOkunanlar([]);
+          setVDosyalar([]);
+          setVOnay(false);
           setOkumaHatalari([]);
           bildirimGoster(r.mesaj);
           router.refresh();
@@ -265,10 +412,12 @@ export default function ToptanFiyatListesi({
       <section className="bg-yuzey border border-hat rounded-lg p-5 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="text-sm space-y-1">
-            <p className="font-display font-medium text-metin">{baran ? "Baran Isı fiyat listesinden hazırlanan liste" : "Netsa listelerinden hazırlanan toptan liste"}</p>
+            <p className="font-display font-medium text-metin">
+              {viessmann ? "Kaya Klima'nın Viessmann listelerinden hazırlanan liste" : baran ? "Baran Isı fiyat listesinden hazırlanan liste" : "Netsa listelerinden hazırlanan toptan liste"}
+            </p>
             <p className="text-xs text-metin/60">
-              {baran ? "Baran dosyasındaki" : "Netsa PDF'indeki"} nakit ve kredi kartı fiyatları <strong>alış fiyatınızdır</strong>; yalnız bu sayfada
-              görünür. Müşteriye giden PDF&apos;te yalnız satış fiyatı (alış + kâr %) ve sizin firma bilgileriniz çıkar; {baran ? "Baran" : "Netsa"} adı ve
+              {viessmann ? "Kaya Klima PDF'lerindeki" : baran ? "Baran dosyasındaki" : "Netsa PDF'indeki"} nakit ve kredi kartı fiyatları <strong>alış fiyatınızdır</strong>; yalnız bu sayfada
+              görünür. Müşteriye giden PDF&apos;te yalnız satış fiyatı (alış + kâr %) ve sizin firma bilgileriniz çıkar; {viessmann ? "Kaya Klima" : baran ? "Baran" : "Netsa"} adı ve
               bayi bilgileri geçmez.
             </p>
             <p className="text-xs text-metin/60">
@@ -287,12 +436,20 @@ export default function ToptanFiyatListesi({
                 <p className="text-metin/60">
                   Kâr <strong className="text-metin">%{(durum.kar[m.marka] ?? 0).toLocaleString("tr-TR")}</strong> · yüklendi {zaman(m.yuklenme)}
                 </p>
+                {(m.gruplar ?? []).map((g) => (
+                  <p key={g.grup} className="text-metin/60">
+                    {g.grup}: <strong className="text-metin">{g.tarih || "—"}</strong> · {m.urunler.filter((u) => urunGrubu(u.bolum) === g.grup).length} ürün ·{" "}
+                    {zaman(g.yuklenme)}
+                  </p>
+                ))}
               </div>
             ))}
           </div>
         ) : (
           <p className="text-sm text-metin/60">
-            {baran
+            {viessmann
+              ? "Henüz liste yüklenmedi. Aşağıdan Kaya Klima'nın Viessmann Split ve Ticari klima PDF'lerini yükleyin."
+              : baran
               ? "Henüz liste yüklenmedi. Aşağıdan Baran Isı'nın fiyat listesi dosyasını (.html) yükleyin."
               : "Henüz liste yüklenmedi. Aşağıdan Netsa'nın Sakura, Bosch ve Carrier PDF'lerini yükleyin."}
           </p>
@@ -318,7 +475,9 @@ export default function ToptanFiyatListesi({
         <div>
           <h2 className="font-display font-medium text-metin">{baran ? "Yeni Baran listesini yükle" : "Yeni ay listelerini yükle"}</h2>
           <p className="text-xs text-metin/55 mt-0.5">
-            {baran
+            {viessmann
+              ? "Kaya Klima'nın Viessmann PDF'lerini seçin (Split Klima, Ticari Klima — birini ya da ikisini birden). Dosyalar bu bilgisayarda okunur; PDF'ler afiş gibi tasarlandığı için fiyatlar görüntüden okunur (bir sayfa ~20–40 saniye). Okunan satırları PDF görüntüsüyle karşılaştırıp düzeltin; \"Listeyi güncelle\"ye basmadan hiçbir şey değişmez. Yalnız yüklediğiniz grubun ürünleri yenilenir."
+              : baran
               ? "Baran Isı'nın gönderdiği fiyat listesi dosyasını (.html) seçin; dosya bu bilgisayarda okunur. Önce önizleme çıkar; \"Listeyi güncelle\"ye basmadan hiçbir şey değişmez. Dosya bütün markaları getirir; dosyada olmayan markanın ürünleri listeden çıkar."
               : "Netsa'nın Sakura, Bosch ve Carrier PDF'lerini seçin (birini ya da üçünü birden). Önce önizleme çıkar; \"Listeyi güncelle\"ye basmadan hiçbir şey değişmez. Yalnız yüklediğiniz markaların ürünleri yenilenir."}
           </p>
@@ -332,7 +491,14 @@ export default function ToptanFiyatListesi({
           onChange={(e) => dosyalariOku(e.target.files)}
           className="block text-sm text-metin/70 file:mr-3 file:rounded-md file:border file:border-soguk file:bg-white file:px-4 file:py-2 file:text-sm file:font-medium file:text-soguk-dim hover:file:bg-soguk-light"
         />
-        {okunuyor && <p className="text-sm text-soguk-dim">Okunuyor: {okunuyor}…</p>}
+        {okunuyor && (
+          <p className="text-sm text-soguk-dim">
+            Okunuyor: {okunuyor}…{ilerleme && <span className="block text-xs text-metin/55">{ilerleme}</span>}
+          </p>
+        )}
+        {viessmann && vDosyalar.length > 0 && (
+          <ViessmannOnizleme dosyalar={vDosyalar} setDosyalar={setVDosyalar} kilitli={!!okunuyor || uygulaniyor} />
+        )}
         {okumaHatalari.map((h, i) => (
           <p key={i} className="text-sm bg-sicak-light border border-sicak/40 text-sicak-dim rounded-md px-3 py-2">
             ⚠ {h.dosya}: {h.hata}
@@ -351,7 +517,7 @@ export default function ToptanFiyatListesi({
                       <strong>{o.sonuc.marka}</strong> · {o.sonuc.tarih || "tarih okunamadı"} · {o.sonuc.urunler.length} ürün
                       <span className="text-metin/45 text-xs"> ({o.dosya})</span>
                     </p>
-                    {!baran && (
+                    {!baran && !viessmann && (
                       <button type="button" onClick={() => setOkunanlar((l) => l.filter((x) => x.sonuc.marka !== o.sonuc.marka))} className="focus-ring text-xs text-metin/50 hover:text-sicak-dim">
                         Çıkar
                       </button>
@@ -361,7 +527,7 @@ export default function ToptanFiyatListesi({
                     {o.eski
                       ? `Mevcut liste (${o.eski.tarih || "—"}, ${o.eski.urunler.length} ürün) ile karşılaştırma: ${say("DEGISEN")} ürünün fiyatı değişti · ${say("YENI")} yeni · ${say("CIKAN")} çıkan.`
                       : "Bu marka listede ilk kez yer alacak."}
-                    {o.eski && o.eski.tarih === o.sonuc.tarih && " Dikkat: liste tarihi mevcut listeyle aynı."}
+                    {!viessmann && o.eski && o.eski.tarih === o.sonuc.tarih && " Dikkat: liste tarihi mevcut listeyle aynı."}
                   </p>
                   {o.sonuc.uyarilar.length > 0 && (
                     <ul className="mt-1 text-xs text-amber-800 list-disc pl-5">
@@ -469,12 +635,26 @@ export default function ToptanFiyatListesi({
                 <button
                   type="button"
                   onClick={uygula}
-                  disabled={uygulaniyor || !!okunuyor || eksikKar.length > 0}
+                  disabled={uygulaniyor || !!okunuyor || eksikKar.length > 0 || (viessmann && (vSorunlar.length > 0 || (vOcr && !vOnay)))}
                   className="focus-ring bg-soguk text-white px-5 py-2 rounded-md text-sm font-medium hover:bg-soguk-dim disabled:opacity-50"
                 >
                   {uygulaniyor ? "Güncelleniyor…" : "Listeyi güncelle"}
                 </button>
               </div>
+              {viessmann && vOcr && (
+                <label className="flex items-start gap-2 text-sm text-metin/80 cursor-pointer">
+                  <input type="checkbox" checked={vOnay} onChange={(e) => setVOnay(e.target.checked)} className="accent-soguk mt-1" />
+                  <span>Okunan bütün fiyatları ve ürün adlarını PDF ile karşılaştırdım, doğrudur.</span>
+                </label>
+              )}
+              {viessmann && vSorunlar.length > 0 && (
+                <ul className="text-xs text-sicak-dim list-disc pl-5 space-y-0.5">
+                  {vSorunlar.slice(0, 8).map((m, i) => (
+                    <li key={i}>{m}</li>
+                  ))}
+                  {vSorunlar.length > 8 && <li>… ve {vSorunlar.length - 8} satır daha</li>}
+                </ul>
+              )}
               {eksikKar.length > 0 && <p className="text-xs text-sicak-dim">Kâr oranı girilmeyen marka: {eksikKar.join(", ")}.</p>}
               {uygulaHata && <p className="text-sm bg-sicak-light border border-sicak/40 text-sicak-dim rounded-md px-3 py-2">⚠ {uygulaHata}</p>}
             </div>
@@ -670,7 +850,11 @@ export default function ToptanFiyatListesi({
           </table>
           {!satirlar.length && (
             <p className="text-sm text-metin/50 p-4">
-              {baran ? "Listede ürün yok. Yukarıdan Baran Isı'nın fiyat listesi dosyasını yükleyin." : "Listede ürün yok. Yukarıdan Netsa PDF'lerini yükleyin."}
+              {viessmann
+                ? "Listede ürün yok. Yukarıdan Kaya Klima'nın Viessmann PDF'lerini yükleyin."
+                : baran
+                ? "Listede ürün yok. Yukarıdan Baran Isı'nın fiyat listesi dosyasını yükleyin."
+                : "Listede ürün yok. Yukarıdan Netsa PDF'lerini yükleyin."}
             </p>
           )}
         </div>
@@ -834,5 +1018,267 @@ function NotSecimi({ listeId, gruplar }: { listeId: string; gruplar: ToptanNotGr
         </div>
       </div>
     </details>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// VIESSMANN ÖNİZLEME: görüntüden okunan satırlar burada düzenlenir. Her satırın yanında
+// PDF sayfasının görüntüsü (okunan bölge işaretli) görünür; işaretli (şüpheli) satırlar
+// kullanıcı "Doğru" demeden ya da düzeltmeden listeye işlenmez.
+// -----------------------------------------------------------------------------
+function ViessmannOnizleme({
+  dosyalar,
+  setDosyalar,
+  kilitli,
+}: {
+  dosyalar: VDosya[];
+  setDosyalar: (f: (l: VDosya[]) => VDosya[]) => void;
+  kilitli: boolean;
+}) {
+  const [aktif, setAktif] = useState<{ dosya: string; sayfa: number; satir: string | null } | null>(null);
+  const [buyuk, setBuyuk] = useState(false);
+  const dosyaGuncelle = (anahtar: string, f: (d: VDosya) => VDosya) => setDosyalar((l) => l.map((d) => (d.anahtar === anahtar ? f(d) : d)));
+  const satirGuncelle = (anahtar: string, id: string, deg: Partial<VSatir>) =>
+    dosyaGuncelle(anahtar, (d) => ({ ...d, satirlar: d.satirlar.map((r) => (r.id === id ? { ...r, ...deg } : r)) }));
+  const kucukKutu = "focus-ring w-full border border-hat rounded px-2 py-1 text-sm bg-white";
+  const fiyatKutu = "focus-ring w-24 border border-hat rounded px-2 py-1 text-sm bg-white text-right font-mono";
+
+  // Görüntüde gösterilen sayfa: seçili satırın sayfası, yoksa ürünü en çok olan sayfa
+  const gorunen = (d: VDosya) => {
+    if (aktif?.dosya === d.anahtar) return aktif;
+    const say = new Map<number, number>();
+    for (const r of d.satirlar) say.set(r.sayfa, (say.get(r.sayfa) ?? 0) + 1);
+    const sayfa = [...say.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+    return { dosya: d.anahtar, sayfa, satir: null };
+  };
+
+  return (
+    <div className="space-y-5">
+      {dosyalar.map((d) => {
+        const g = gorunen(d);
+        const secili = d.satirlar.find((r) => r.id === g.satir);
+        const isaretli = d.satirlar.filter((r) => !r.onay).length;
+        return (
+          <div key={d.anahtar} className="border border-hat rounded-md p-3 bg-white space-y-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-xs text-metin/60">
+                <span className="block mb-1 font-medium">Ürün grubu</span>
+                <input
+                  value={d.grup}
+                  disabled={kilitli}
+                  maxLength={60}
+                  onChange={(e) => dosyaGuncelle(d.anahtar, (x) => ({ ...x, grup: e.target.value }))}
+                  className="focus-ring w-48 border border-hat rounded-md px-2 py-1.5 text-sm bg-white"
+                />
+              </label>
+              <label className="text-xs text-metin/60">
+                <span className="block mb-1 font-medium">Liste tarihi</span>
+                <input
+                  value={d.tarih}
+                  disabled={kilitli}
+                  maxLength={20}
+                  onChange={(e) => dosyaGuncelle(d.anahtar, (x) => ({ ...x, tarih: e.target.value }))}
+                  className="focus-ring w-36 border border-hat rounded-md px-2 py-1.5 text-sm bg-white"
+                />
+              </label>
+              <p className="text-xs text-metin/55 flex-1 min-w-[12rem]">
+                {d.dosya} · {d.satirlar.length} ürün
+                {isaretli > 0 && <strong className="text-amber-800"> · {isaretli} satır kontrol bekliyor</strong>}
+              </p>
+              <button
+                type="button"
+                disabled={kilitli}
+                onClick={() => setDosyalar((l) => l.filter((x) => x.anahtar !== d.anahtar))}
+                className="focus-ring text-xs text-metin/50 hover:text-sicak-dim"
+              >
+                Dosyayı çıkar
+              </button>
+            </div>
+            <p className="text-[11px] text-metin/50">
+              Aynı gruptaki ürünler her yüklemede yenilenir: aynı ürünün fiyat değişikliği izlenebilsin diye tip ve ürün adını her ay aynı yazın.
+            </p>
+            {d.uyarilar.length > 0 && (
+              <ul className="text-xs text-amber-800 list-disc pl-5">
+                {d.uyarilar.map((u, i) => (
+                  <li key={i}>{u}</li>
+                ))}
+              </ul>
+            )}
+
+            <div className={`grid gap-3 ${buyuk ? "" : "lg:grid-cols-[minmax(0,1fr)_320px]"}`}>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="text-[10px] uppercase tracking-wider text-metin/50">
+                    <tr>
+                      <th className="text-left py-1 pr-2">Tip / model</th>
+                      <th className="text-left py-1 pr-2">Ürün adı</th>
+                      <th className="text-right py-1 px-1">Alış nakit</th>
+                      <th className="text-right py-1 px-1">Alış K.Kartı</th>
+                      <th className="py-1" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.satirlar.map((r) => {
+                      const nakit = tlOku(r.nakit);
+                      const kart = tlOku(r.kart);
+                      const sec = g.satir === r.id;
+                      return (
+                        <Fragment key={r.id}>
+                          <tr className={`border-t border-hat/60 align-top ${!r.onay ? "bg-amber-50" : ""} ${sec ? "outline outline-2 outline-soguk/50" : ""}`}>
+                            <td className="py-1 pr-2 min-w-[9rem]">
+                              <input value={r.tip} disabled={kilitli} maxLength={60} onChange={(e) => satirGuncelle(d.anahtar, r.id, { tip: e.target.value })} className={kucukKutu} />
+                            </td>
+                            <td className="py-1 pr-2 min-w-[12rem]">
+                              <input value={r.ad} disabled={kilitli} maxLength={200} onChange={(e) => satirGuncelle(d.anahtar, r.id, { ad: e.target.value })} className={kucukKutu} />
+                            </td>
+                            <td className="py-1 px-1">
+                              <input
+                                value={r.nakit}
+                                disabled={kilitli}
+                                inputMode="decimal"
+                                onChange={(e) => satirGuncelle(d.anahtar, r.id, { nakit: e.target.value })}
+                                className={`${fiyatKutu} ${nakit === null ? "border-sicak/60" : ""}`}
+                              />
+                            </td>
+                            <td className="py-1 px-1">
+                              <input
+                                value={r.kart}
+                                disabled={kilitli}
+                                inputMode="decimal"
+                                onChange={(e) => satirGuncelle(d.anahtar, r.id, { kart: e.target.value })}
+                                className={`${fiyatKutu} ${kart === null ? "border-sicak/60" : ""}`}
+                              />
+                            </td>
+                            <td className="py-1 pl-1 whitespace-nowrap text-right">
+                              <button
+                                type="button"
+                                title="PDF'te göster"
+                                onClick={() => setAktif({ dosya: d.anahtar, sayfa: r.sayfa, satir: r.id })}
+                                className="focus-ring text-xs text-soguk-dim hover:underline mr-2"
+                              >
+                                🔍
+                              </button>
+                              <button
+                                type="button"
+                                title="Satırı sil"
+                                disabled={kilitli}
+                                onClick={() => dosyaGuncelle(d.anahtar, (x) => ({ ...x, satirlar: x.satirlar.filter((y) => y.id !== r.id) }))}
+                                className="focus-ring text-xs text-metin/40 hover:text-sicak-dim"
+                              >
+                                ✕
+                              </button>
+                            </td>
+                          </tr>
+                          {(!r.onay || r.kontrol.length > 0) && (
+                            <tr className={!r.onay ? "bg-amber-50" : ""}>
+                              <td colSpan={5} className="pb-2 pr-2 text-[11px]">
+                                <span className={r.onay ? "text-metin/45" : "text-amber-800"}>⚠ {r.kontrol.join(" · ") || "Elle eklenen satır"}</span>
+                                {(r.secenek.length > 1 || r.secenek2.length > 1) && (
+                                  <span className="ml-2 text-metin/60">
+                                    Okunanlar:
+                                    {r.secenek.map((n) => (
+                                      <button
+                                        key={`n${n}`}
+                                        type="button"
+                                        disabled={kilitli}
+                                        onClick={() => satirGuncelle(d.anahtar, r.id, { nakit: tlYaz(n) })}
+                                        className="focus-ring ml-1 rounded border border-hat px-1 font-mono hover:border-soguk"
+                                      >
+                                        {tlYaz(n)}
+                                      </button>
+                                    ))}
+                                    <span className="mx-1">/</span>
+                                    {r.secenek2.map((n) => (
+                                      <button
+                                        key={`k${n}`}
+                                        type="button"
+                                        disabled={kilitli}
+                                        onClick={() => satirGuncelle(d.anahtar, r.id, { kart: tlYaz(n) })}
+                                        className="focus-ring ml-1 rounded border border-hat px-1 font-mono hover:border-soguk"
+                                      >
+                                        {tlYaz(n)}
+                                      </button>
+                                    ))}
+                                  </span>
+                                )}
+                                {!r.onay && (
+                                  <button
+                                    type="button"
+                                    disabled={kilitli || nakit === null || kart === null || !r.ad.trim()}
+                                    onClick={() => {
+                                      satirGuncelle(d.anahtar, r.id, { onay: true });
+                                      setAktif({ dosya: d.anahtar, sayfa: r.sayfa, satir: r.id });
+                                    }}
+                                    className="focus-ring ml-2 rounded bg-emerald-600 text-white px-2 py-0.5 font-medium hover:bg-emerald-700 disabled:opacity-40"
+                                  >
+                                    ✓ PDF ile karşılaştırdım, doğru
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <button
+                  type="button"
+                  disabled={kilitli}
+                  onClick={() =>
+                    dosyaGuncelle(d.anahtar, (x) => ({
+                      ...x,
+                      satirlar: [
+                        ...x.satirlar,
+                        { id: vId(), tip: x.satirlar[x.satirlar.length - 1]?.tip ?? "", ad: "", nakit: "", kart: "", kontrol: [], secenek: [], secenek2: [], onay: false, sayfa: g.sayfa, kutu: null },
+                      ],
+                    }))
+                  }
+                  className="focus-ring mt-2 text-xs text-soguk-dim hover:underline"
+                >
+                  + Satır ekle (okunamayan ürün)
+                </button>
+              </div>
+
+              {/* PDF sayfası: okunan bölge işaretli */}
+              <div className={buyuk ? "" : "lg:sticky lg:top-4 self-start"}>
+                <div className="flex flex-wrap items-center gap-1 mb-1 text-[11px]">
+                  {d.gorseller.map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setAktif({ dosya: d.anahtar, sayfa: i, satir: null })}
+                      className={`focus-ring rounded border px-1.5 ${g.sayfa === i ? "border-soguk text-soguk-dim" : "border-hat text-metin/55"}`}
+                    >
+                      Sayfa {i + 1}
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => setBuyuk((b) => !b)} className="focus-ring ml-auto text-soguk-dim hover:underline">
+                    {buyuk ? "Küçült" : "Büyüt"}
+                  </button>
+                </div>
+                {d.gorseller[g.sayfa] && (
+                  <div className="relative border border-hat rounded overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={d.gorseller[g.sayfa]} alt={`${d.dosya} sayfa ${g.sayfa + 1}`} className="block w-full h-auto" />
+                    {secili?.kutu && secili.sayfa === g.sayfa && (
+                      <span
+                        className="absolute border-2 border-red-600 bg-red-500/10 rounded-sm pointer-events-none"
+                        style={{
+                          left: `${secili.kutu.x0 * 100 - 0.8}%`,
+                          top: `${secili.kutu.y0 * 100 - 0.6}%`,
+                          width: `${(secili.kutu.x1 - secili.kutu.x0) * 100 + 1.6}%`,
+                          height: `${(secili.kutu.y1 - secili.kutu.y0) * 100 + 1.2}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

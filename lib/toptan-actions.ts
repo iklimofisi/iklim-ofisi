@@ -4,6 +4,7 @@
 // İKLİMOFİSİ TOPTAN FİYAT LİSTESİ — sunucu işlemleri
 //   toptanListeOlustur : boş toptan listeyi oluşturur (bir kez)
 //   baranListeOlustur  : boş Baran Isı listesini oluşturur (bir kez; dosya tarayıcıda okunur)
+//   viessmannListeOlustur: boş Viessmann listesini oluşturur (bir kez; Kaya Klima PDF'leri tarayıcıda okunur)
 //   toptanPdfOku       : yüklenen tek bir Netsa PDF'ini okur (veritabanına YAZMAZ; önizleme için)
 //   toptanListeUygula  : okunan markaları listeye işler (yalnız yüklenen markalar değişir)
 //   toptanKarKaydet    : kâr oranlarını / yuvarlamayı değiştirip satış fiyatlarını yeniden hesaplar
@@ -21,6 +22,11 @@ import {
   TOPTAN_BASLIK,
   BARAN_KAYNAK,
   BARAN_BASLIK,
+  VIESSMANN_KAYNAK,
+  VIESSMANN_BASLIK,
+  VIESSMANN_MARKA,
+  grupBilgileriOku,
+  urunGrubu,
   toptanKaynakMi,
   bosToptanDurum,
   toptanDurumOku,
@@ -58,6 +64,9 @@ export async function toptanListeOlustur() {
 }
 export async function baranListeOlustur() {
   await listeAc(BARAN_KAYNAK, BARAN_BASLIK, "baranListeOlustur");
+}
+export async function viessmannListeOlustur() {
+  await listeAc(VIESSMANN_KAYNAK, VIESSMANN_BASLIK, "viessmannListeOlustur");
 }
 async function listeAc(kaynak: string, baslik: string, islem: string) {
   const giren = await islemZorunlu("fiyat");
@@ -190,6 +199,7 @@ export async function toptanListeUygula(girdi: {
   markalar: { dosya: string; sonuc: NetsaSonuc }[];
   kar: Record<string, string | number>;
   yuvarlama: number | string;
+  gruplar?: { grup: string; tarih: string; dosya: string }[]; // yalnız Viessmann: yüklenen PDF'lerin grupları
 }): Promise<ToptanIslemSonucu> {
   const listeId = String(girdi?.listeId ?? "");
   const gelen = Array.isArray(girdi?.markalar) ? girdi.markalar.slice(0, TOPTAN_MARKALAR_SINIRI) : [];
@@ -198,6 +208,7 @@ export async function toptanListeUygula(girdi: {
     markalar: gelen.map((m) => `${m?.sonuc?.marka} ${m?.sonuc?.tarih} (${Array.isArray(m?.sonuc?.urunler) ? m.sonuc.urunler.length : 0} ürün)`),
     kar: girdi?.kar,
     yuvarlama: girdi?.yuvarlama,
+    ...(girdi?.gruplar ? { gruplar: girdi.gruplar } : {}),
   });
   const liste = await toptanListeGetir(listeId);
   if (!liste) return { basarili: false, mesaj: "Toptan fiyat listesi bulunamadı." };
@@ -205,6 +216,7 @@ export async function toptanListeUygula(girdi: {
   const baran = liste.kaynak === BARAN_KAYNAK;
   const durum = toptanDurumOku(liste.kaynakDurum, liste.kaynak);
   const simdi = new Date().toISOString();
+  if (liste.kaynak === VIESSMANN_KAYNAK) return viessmannUygula(liste.id, durum, gelen, girdi, simdi);
   const yeniMarkalar = new Map<string, ToptanDurum["markalar"][number]>();
   for (const m of gelen) {
     const marka = toptanMarkaAdi(m?.sonuc?.marka, baran);
@@ -260,6 +272,72 @@ export async function toptanListeUygula(girdi: {
     mesaj: ilkKez
       ? `Liste oluşturuldu: ${adlar} · ${toptanKalemleri(yeniDurum).length} ürün.`
       : `Liste güncellendi: ${adlar} · ${say("DEGISEN")} ürünün fiyatı değişti · ${say("YENI")} yeni · ${say("CIKAN")} çıkan.`,
+  };
+}
+
+// Viessmann: tek marka; gelen ürünlerin ürün grupları ("Split Klima", "Ticari Klima") yenilenir,
+// diğer grupların ürünleri ve fiyatları olduğu gibi kalır. Değişiklikler yalnız yenilenen gruplarda.
+async function viessmannUygula(
+  listeId: string,
+  durum: ToptanDurum,
+  gelen: { dosya: string; sonuc: NetsaSonuc }[],
+  girdi: { kar: Record<string, string | number>; yuvarlama: number | string; gruplar?: unknown },
+  simdi: string
+): Promise<ToptanIslemSonucu> {
+  if (gelen.length !== 1 || toptanMarkaAdi(gelen[0]?.sonuc?.marka, true) !== VIESSMANN_MARKA)
+    return { basarili: false, mesaj: "Viessmann listesi beklenirken başka bir liste gönderildi; liste güncellenmedi." };
+  const urunler = netsaUrunleriOku(gelen[0].sonuc.urunler, VIESSMANN_MARKA);
+  if (!urunler.length) return { basarili: false, mesaj: "Okunan listede fiyatlı ürün yok; liste güncellenmedi." };
+  const yeniGruplar = new Set(urunler.map((u) => urunGrubu(u.bolum)).filter(Boolean));
+  if (!yeniGruplar.size) return { basarili: false, mesaj: "Ürünlerin grubu (bölüm adı) boş; liste güncellenmedi." };
+  const eski = durum.markalar.find((m) => m.marka === VIESSMANN_MARKA);
+  const eskiUrunler = eski?.urunler ?? [];
+  const kalan = eskiUrunler.filter((u) => !yeniGruplar.has(urunGrubu(u.bolum)));
+  const degisen = eskiUrunler.filter((u) => yeniGruplar.has(urunGrubu(u.bolum)));
+  // Grup bilgisi (liste tarihi, dosya): yüklenen grupların bilgisi yenilenir, diğerleri korunur
+  const gelenBilgi = grupBilgileriOku(girdi.gruplar).filter((g) => yeniGruplar.has(g.grup));
+  const gruplar = [
+    ...(eski?.gruplar ?? []).filter((g) => !yeniGruplar.has(g.grup)),
+    ...[...yeniGruplar].map((g) => {
+      const b = gelenBilgi.find((x) => x.grup === g);
+      return { grup: g, tarih: b?.tarih || String(gelen[0].sonuc.tarih ?? "").slice(0, 20), dosya: b?.dosya || String(gelen[0].dosya ?? "").slice(0, 200), yuklenme: simdi };
+    }),
+  ];
+  // Ürün sırası: mevcut grupların sırası korunur, yeni grup sona eklenir
+  const sira = [...new Set([...eskiUrunler.map((u) => urunGrubu(u.bolum)), ...urunler.map((u) => urunGrubu(u.bolum))])];
+  const tumu = [...kalan, ...urunler].sort((a, b) => sira.indexOf(urunGrubu(a.bolum)) - sira.indexOf(urunGrubu(b.bolum)));
+  const k = karlariOku((girdi.kar ?? {}) as Record<string, unknown>, [VIESSMANN_MARKA]);
+  if ("hata" in k) return { basarili: false, mesaj: k.hata };
+  const ilkKez = !eskiUrunler.length;
+  const degisiklikler = toptanDegisiklikler(degisen, urunler);
+  const yeniDurum: ToptanDurum = {
+    markalar: [
+      {
+        marka: VIESSMANN_MARKA,
+        tarih: gruplar.map((g) => g.tarih).filter(Boolean).slice(-1)[0] ?? "",
+        dosya: gruplar.map((g) => g.dosya).filter(Boolean).join(" · ").slice(0, 200),
+        yuklenme: simdi,
+        urunler: tumu,
+        notlar: eski?.notlar ?? [],
+        gruplar,
+      },
+    ],
+    kar: { ...durum.kar, ...k.kar },
+    yuvarlama: yuvarlamaGecerli(girdi.yuvarlama),
+    sonGuncelleme: simdi,
+    degisiklikler: ilkKez ? [] : degisiklikler,
+    degisiklikTarihi: ilkKez ? null : simdi,
+    notAyar: durum.notAyar,
+  };
+  await listeyiYaz(listeId, yeniDurum);
+  yollariYenile(listeId);
+  const say = (t: string) => degisiklikler.filter((d) => d.tur === t).length;
+  const adlar = [...yeniGruplar].join(", ");
+  return {
+    basarili: true,
+    mesaj: ilkKez
+      ? `Liste oluşturuldu: ${adlar} · ${urunler.length} ürün.`
+      : `Liste güncellendi (${adlar}): ${say("DEGISEN")} ürünün fiyatı değişti · ${say("YENI")} yeni · ${say("CIKAN")} çıkan.`,
   };
 }
 

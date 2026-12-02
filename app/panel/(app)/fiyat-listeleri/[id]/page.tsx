@@ -5,7 +5,7 @@ import { getTcmbKurlari } from "@/lib/kur";
 import FiyatListesiDuzenleyici from "@/components/FiyatListesiDuzenleyici";
 import KayaFiyatListesi from "@/components/KayaFiyatListesi";
 import ToptanFiyatListesi from "@/components/ToptanFiyatListesi";
-import { BARAN_KAYNAK, toptanKaynakMi, toptanDurumOku, toptanNotGruplari, anahtarla } from "@/lib/toptan-fiyat";
+import { BARAN_KAYNAK, VIESSMANN_KAYNAK, toptanKaynakMi, toptanDurumOku, toptanNotGruplari, anahtarla } from "@/lib/toptan-fiyat";
 import { kaynakDurumOku, KAYA_ZAM_YUZDE } from "@/lib/kaya-fiyat";
 import { HAZIR_LISTELER, hazirAlisFiyatlari } from "@/lib/hazir-listeler";
 import { hazirListeTamamla, hazirListeFiyatGeriYukle } from "@/lib/actions";
@@ -117,6 +117,8 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
   // alış fiyatları yalnız burada görünür
   if (toptanKaynakMi(liste.kaynak)) {
     const baran = liste.kaynak === BARAN_KAYNAK;
+    const viessmann = liste.kaynak === VIESSMANN_KAYNAK;
+    const ustBaslik = viessmann ? "Fiyat Listesi · Viessmann (Kaya Klima)" : baran ? "Fiyat Listesi · Baran Isı" : "Fiyat Listesi · Toptan (Netsa)";
     const durum = toptanDurumOku(liste.kaynakDurum, liste.kaynak);
     const alislar = new Map(anahtarla(durum.markalar.flatMap((m) => m.urunler)).map((x) => [x.anahtar, x.deger]));
     const satirlar = anahtarla(liste.kalemler).map(({ anahtar, deger: k }) => ({
@@ -146,13 +148,13 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
         ...(r.alis2 ? [{ ad: "Alış kart", deger: sayi(r.alis2) }] : []),
       ],
     }));
-    if (salt) return saltGorunum(baran ? "Fiyat Listesi · Baran Isı" : "Fiyat Listesi · Toptan (Netsa)", aramaSatirlari);
+    if (salt) return saltGorunum(ustBaslik, aramaSatirlari);
     return (
       <div className="max-w-5xl">
         <Link href="/panel/fiyat-listeleri" className="focus-ring text-sm text-metin/60 hover:text-metin inline-block mb-6">
           ← Fiyat listelerine dön
         </Link>
-        <p className="font-mono text-xs tracking-widest text-soguk-dim uppercase mb-1">{baran ? "Fiyat Listesi · Baran Isı" : "Fiyat Listesi · Toptan (Netsa)"}</p>
+        <p className="font-mono text-xs tracking-widest text-soguk-dim uppercase mb-1">{ustBaslik}</p>
         <h1 className="font-display text-2xl font-semibold text-metin mb-6">{liste.baslik}</h1>
         {linkKutusu}
         <FiyatUrunArama satirlar={aramaSatirlari} paraBirimi={liste.paraBirimi} />
@@ -170,7 +172,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           durum={durum}
           satirlar={satirlar}
           notGruplari={toptanNotGruplari(durum)}
-          kaynak={baran ? "BARAN" : "NETSA"}
+          kaynak={viessmann ? "VIESSMANN" : baran ? "BARAN" : "NETSA"}
         />
       </div>
     );

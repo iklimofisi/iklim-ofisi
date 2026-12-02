@@ -69,7 +69,7 @@ export async function fiyatListesiPdfHazirla(
   // Toptan listede PDF'lerden alınan notlar her ürün grubunun kendi ürünlerinin altında çıkar
   // (yalnız seçilen ürünlerle ilgili olanlar); kendi notlarımız en sonda kalır
   let grupNotlari: { grup: string; notlar: string; bolum?: boolean }[] | null = null;
-  if (liste.kaynak === "TOPTAN" || liste.kaynak === "BARAN") {
+  if (liste.kaynak === "TOPTAN" || liste.kaynak === "BARAN" || liste.kaynak === "VIESSMANN") {
     const { toptanGrupNotlari, toptanDurumOku } = await import("@/lib/toptan-fiyat");
     grupNotlari = toptanGrupNotlari(toptanDurumOku(liste.kaynakDurum, liste.kaynak));
   }

@@ -135,3 +135,14 @@ export async function pdfGoruntudenOku(dosya: File, ilerleme?: (mesaj: string) =
     await belge.destroy().catch(() => undefined);
   }
 }
+
+// Viessmann fiyat listesi okuması (lib/viessmann-tarayici.ts) aynı kütüphaneleri kullanır
+export async function ocrKutuphaneleri(): Promise<{ pdfjs: unknown; tesseract: unknown }> {
+  await Promise.all([betikYukle(PDFJS), betikYukle(TESSERACT)]);
+  const w = window as unknown as { pdfjsLib?: PdfJs; "pdfjs-dist/build/pdf"?: PdfJs; Tesseract?: TesseractJs };
+  const pdfjs = w.pdfjsLib ?? w["pdfjs-dist/build/pdf"];
+  const tesseract = w.Tesseract;
+  if (!pdfjs || !tesseract) throw new Error("OCR kütüphanesi yüklenemedi.");
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+  return { pdfjs, tesseract };
+}
