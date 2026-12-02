@@ -24,7 +24,8 @@ export type ViessmannSayfa = {
   kirpim: Record<string, string>; // kirpilacaklar() kutularının yakın plan okumaları (anahtar → metin)
 };
 
-export type Kirpim = { anahtar: string; x0: number; y0: number; x1: number; y1: number; tur: "SAYI" | "ETIKET" };
+// SAYI: tek satır rakam okuması · ETIKET: tek satır yazı · BLOK: çok satırlı yazı (tablonun solundaki tip kutusu)
+export type Kirpim = { anahtar: string; x0: number; y0: number; x1: number; y1: number; tur: "SAYI" | "ETIKET" | "BLOK" };
 
 export type ViessmannUrun = {
   bolum: string; // "Ticari Klima · Kaset Tipi"
@@ -149,6 +150,57 @@ function mesafe(a: string, b: string) {
   return d[b.length];
 }
 
+// ---------------------------------------------------------------- tablo blokları
+// Kapasite yazıları ("12.000 BTU"): sayı + yanında BTU
+function btuKutulari(etiket: OcrKutu[]): OcrKutu[] {
+  const l: OcrKutu[] = [];
+  for (const satir of satirlar(etiket))
+    for (let i = 0; i < satir.length; i++) {
+      const k = satir[i];
+      if (sayiOku(k.s) === null) continue;
+      const sonraki = satir[i + 1];
+      if (/BTU|8TU|STU/i.test(k.s) || (sonraki && sonraki.x0 - k.x1 < yuk(k) * 2.5 && btuMu(sonraki.s))) l.push(k);
+    }
+  return l;
+}
+
+// Fiyat tablosunda alt alta duran kapasiteler, aralarındaki büyük boşluklardan bloklara ayrılır
+// (Kaset / Kanal / Yer Tavan / Salon). Her bloğun tip adı solundaki kutudadır.
+type Blok = { x0: number; y0: number; y1: number; h: number };
+function tabloBloklari(kutular: OcrKutu[]): Blok[] {
+  const sonuc: Blok[] = [];
+  const kalan = [...kutular].sort((a, b) => a.y0 - b.y0);
+  while (kalan.length) {
+    const ilk = kalan[0];
+    const g = yuk(ilk);
+    const sutun = kalan.filter((k) => Math.abs(k.x0 - ilk.x0) < g * 2);
+    for (const k of sutun) kalan.splice(kalan.indexOf(k), 1);
+    if (sutun.length < 3) continue; // tablo değil (kart düzeni)
+    const araliklar = sutun.slice(1).map((k, i) => yc(k) - yc(sutun[i])).sort((a, b) => a - b);
+    const ortanca = araliklar[Math.floor(araliklar.length / 2)];
+    const esik = Math.max(ortanca * 2.2, g * 3);
+    let bas = sutun[0];
+    let son = sutun[0];
+    for (const k of sutun.slice(1)) {
+      if (yc(k) - yc(son) > esik) {
+        sonuc.push({ x0: Math.min(bas.x0, son.x0), y0: bas.y0, y1: son.y1, h: g });
+        bas = k;
+      }
+      son = k;
+    }
+    sonuc.push({ x0: Math.min(bas.x0, son.x0), y0: bas.y0, y1: son.y1, h: g });
+  }
+  return sonuc;
+}
+const blokKirpimi = (b: Blok, w: number): Kirpim => ({
+  anahtar: `B:${Math.round(b.x0)}:${Math.round(b.y0)}`,
+  x0: Math.max(0, b.x0 - w * 0.3),
+  y0: b.y0 - b.h,
+  x1: b.x0 - b.h * 0.3,
+  y1: b.y1 + b.h,
+  tur: "BLOK",
+});
+
 // ---------------------------------------------------------------- etiketler
 type Etiket = { kutu: OcrKutu; ad: string; tur: "TIP" | "MODEL" };
 
@@ -208,6 +260,13 @@ function etiketler(s: ViessmannSayfa): Etiket[] {
     const kp = tipiUstu(k);
     const t = s.kirpim[kp.anahtar] ? tipBul(s.kirpim[kp.anahtar]) : null;
     if (t) sonuc.push({ kutu: { s: t, x0: kp.x0, y0: kp.y0, x1: kp.x1, y1: k.y1 }, ad: t, tur: "TIP" });
+  }
+  // Tip adı hâlâ bulunamayan tablo bloğu: bloğun solundaki kutunun yakın plan okuması
+  for (const b of tabloBloklari(btuKutulari(s.etiket))) {
+    if (sonuc.some((e) => e.tur === "TIP" && e.kutu.x1 <= b.x0 + 10 && yc(e.kutu) >= b.y0 - b.h * 1.5 && yc(e.kutu) <= b.y1 + b.h * 1.5)) continue;
+    const kp = blokKirpimi(b, s.w);
+    const t = s.kirpim[kp.anahtar] ? tipBul(s.kirpim[kp.anahtar]) : null;
+    if (t) sonuc.push({ kutu: { s: t, x0: kp.x0, y0: b.y0, x1: kp.x1, y1: b.y1 }, ad: t, tur: "TIP" });
   }
   return sonuc;
 }
@@ -289,6 +348,7 @@ export function kirpilacaklar(s: Omit<ViessmannSayfa, "kirpim">): Kirpim[] {
       if (/BTU|8TU|STU/i.test(k.s) || (sonraki && sonraki.x0 - k.x1 < yuk(k) * 2.5 && btuMu(sonraki.s))) l.push(pay(k, "SAYI", "K"));
     }
   for (const k of s.etiket.filter((k) => tipiMi(k.s))) l.push(tipiUstu(k));
+  for (const b of tabloBloklari(btuKutulari(s.etiket))) l.push(blokKirpimi(b, s.w));
   return l.slice(0, 200);
 }
 
@@ -299,6 +359,7 @@ function sayfaUrunleri(s: ViessmannSayfa, sayfa: number): Ham[] {
   const kap = kapasiteler(s);
   const fy = fiyatlar(s, kap);
   const et = etiketler(s);
+  const bloklar = tabloBloklari(btuKutulari(s.etiket));
   const sonuc: Ham[] = [];
   const kullanildi = new Set<Fiyat>();
 
@@ -326,9 +387,12 @@ function sayfaUrunleri(s: ViessmannSayfa, sayfa: number): Ham[] {
         .sort((p, q) => cift.y0 - yc(p.kutu) - (cift.y0 - yc(q.kutu)))[0];
       const c = solda ?? ustte ?? null;
       const ref = c ? birlestir([c.kutu, cift]) : cift;
-      // Tip (tablonun solundaki kutu, dikeyde en yakın) ya da model (üstte, aynı sütunda)
+      // Tip (tablonun solundaki kutu, dikeyde en yakın) ya da model (üstte, aynı sütunda).
+      // Satır bir tablo bloğundaysa tip adı o bloğun hizasında olmalı (komşu bloğun adı alınmaz).
+      const blok = c ? bloklar.find((b) => Math.abs(b.x0 - c.kutu.x0) < b.h * 2 && yc(c.kutu) >= b.y0 - 2 && yc(c.kutu) <= b.y1 + 2) : undefined;
       const tip = et
         .filter((e) => e.tur === "TIP" && e.kutu.x1 <= (c ? c.kutu.x0 : a.kutu.x0) + 10)
+        .filter((e) => !blok || (yc(e.kutu) >= blok.y0 - blok.h * 1.5 && yc(e.kutu) <= blok.y1 + blok.h * 1.5))
         .sort((p, q) => Math.abs(yc(p.kutu) - yc(ref)) - Math.abs(yc(q.kutu) - yc(ref)))[0];
       const model = et
         .filter((e) => e.tur === "MODEL" && e.kutu.y1 <= ref.y0 + 5 && xc(e.kutu) > ref.x0 - genis * 0.5 && e.kutu.x0 < ref.x1)

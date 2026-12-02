@@ -18,6 +18,7 @@ const GORSEL_EN = 1100; // önizlemede gösterilen sayfa görüntüsünün geni�
 type Gorunum = { width: number; height: number; transform: number[] };
 type YaziParcasi = { str: string; transform: number[]; width: number };
 type Sayfa = {
+  cleanup?: () => void;
   getViewport: (o: { scale: number }) => Gorunum;
   render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> };
   getTextContent: () => Promise<{ items: YaziParcasi[] }>;
@@ -27,7 +28,7 @@ type PdfJs = { getDocument: (o: { data: Uint8Array }) => { promise: Promise<Belg
 type Kelime = { text: string; bbox: { x0: number; y0: number; x1: number; y1: number } };
 type Isci = {
   setParameters: (p: Record<string, string>) => Promise<unknown>;
-  recognize: (g: HTMLCanvasElement) => Promise<{ data: { text: string; words?: Kelime[]; tsv?: string } }>;
+  recognize: (g: Blob) => Promise<{ data: { text: string; words?: Kelime[]; tsv?: string } }>;
   terminate: () => Promise<unknown>;
 };
 type TesseractJs = { createWorker: (dil: string, oem?: number, s?: { logger?: (m: { status: string; progress: number }) => void }) => Promise<Isci> };
@@ -80,6 +81,38 @@ function onIsle(ctx: CanvasRenderingContext2D, w: number, h: number) {
     }
   }
   ctx.putImageData(veri, 0, 0);
+}
+
+// Tuval → PNG dosyası. Tesseract'a tuval doğrudan verilirse kendisi dönüştürüyor; bellek yetmeyince
+// dönüşüm boş kalıyor ve okuma hiç bitmeden asılı kalıyordu. Burada kontrol edilip açık hata verilir.
+const BELLEK = "Tarayıcının belleği yetmedi. Diğer sekmeleri kapatıp sayfayı yenileyin ve PDF'leri tek tek yükleyin.";
+async function pngYap(t: HTMLCanvasElement): Promise<Blob> {
+  const b = await new Promise<Blob | null>((tamam) => {
+    try {
+      t.toBlob(tamam, "image/png");
+    } catch {
+      tamam(null);
+    }
+  });
+  if (!b || !b.size) throw new Error(BELLEK);
+  return b;
+}
+
+// Okuma süresiz asılı kalmasın: bir okuma bu sürede bitmezse açık hata verilir
+function sureli<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((tamam, hata) => {
+    const t = setTimeout(() => hata(new Error("Okuma çok uzun sürdü (tarayıcı yavaş ya da belleği az). Sayfayı yenileyip PDF'leri tek tek yükleyin.")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        tamam(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        hata(e);
+      }
+    );
+  });
 }
 
 // Tesseract sonucu → kelime kutuları (words yoksa TSV'den)
@@ -152,8 +185,9 @@ export async function viessmannPdfOku(dosya: File, ilerleme?: (mesaj: string) =>
       onIsle(ctx, tuval.width, tuval.height);
       await tr.setParameters({ tessedit_pageseg_mode: "11" });
       await rakam.setParameters({ tessedit_pageseg_mode: "11" });
-      const etiket = kelimeler((await tr.recognize(tuval)).data);
-      const sayi = kelimeler((await rakam.recognize(tuval)).data);
+      const sayfaPng = await pngYap(tuval);
+      const etiket = kelimeler((await sureli(tr.recognize(sayfaPng), 180_000)).data);
+      const sayi = kelimeler((await sureli(rakam.recognize(sayfaPng), 180_000)).data);
 
       // Yakın plan okumaları
       const kirpim: Record<string, string> = {};
@@ -164,7 +198,10 @@ export async function viessmannPdfOku(dosya: File, ilerleme?: (mesaj: string) =>
         await rakam.setParameters({ tessedit_pageseg_mode: "7" });
         const parca = document.createElement("canvas");
         const pctx = parca.getContext("2d");
-        for (const kp of liste) {
+        // Önce tek satırlık okumalar (psm 7), sonra tip kutuları: simgeli, çok satırlı kutu iki ayrı
+        // kipte okunur (seyrek yazı psm 11 + düz blok psm 6) ve iki okuma birlikte değerlendirilir
+        const sirali = [...liste.filter((k) => k.tur !== "BLOK"), ...liste.filter((k) => k.tur === "BLOK")];
+        for (const kp of sirali) {
           const x0 = Math.max(0, Math.floor(kp.x0));
           const y0 = Math.max(0, Math.floor(kp.y0));
           const w = Math.min(tuval.width, Math.ceil(kp.x1)) - x0;
@@ -177,13 +214,24 @@ export async function viessmannPdfOku(dosya: File, ilerleme?: (mesaj: string) =>
           pctx.imageSmoothingEnabled = true;
           pctx.imageSmoothingQuality = "high";
           pctx.drawImage(tuval, x0, y0, w, h, 30, 30, w * 2, h * 2);
-          const isci = kp.tur === "SAYI" ? rakam : tr;
-          kirpim[kp.anahtar] = ((await isci.recognize(parca)).data.text || "").trim();
+          const png = await pngYap(parca);
+          if (kp.tur === "BLOK") {
+            const okumalar: string[] = [];
+            for (const mod of ["11", "6"]) {
+              await tr.setParameters({ tessedit_pageseg_mode: mod });
+              okumalar.push(((await sureli(tr.recognize(png), 30_000)).data.text || "").trim());
+            }
+            kirpim[kp.anahtar] = okumalar.join("\n");
+          } else {
+            const isci = kp.tur === "SAYI" ? rakam : tr;
+            kirpim[kp.anahtar] = ((await sureli(isci.recognize(png), 30_000)).data.text || "").trim();
+          }
         }
         parca.width = parca.height = 0;
       }
       sayfalar.push({ w: tuval.width, h: tuval.height, etiket, sayi, metin, kirpim });
       tuval.width = tuval.height = 0; // belleği bırak
+      sayfa.cleanup?.();
     }
   } finally {
     await tr?.terminate().catch(() => undefined);
