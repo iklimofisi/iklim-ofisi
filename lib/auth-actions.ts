@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { girisKaydet } from "@/lib/islem-kaydi";
+import { SUNUCU_BOSTA_MS, oturumSonu } from "@/lib/oturum";
 
 export async function girisYap(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -22,9 +23,11 @@ export async function girisYap(formData: FormData) {
 
   await girisKaydet(kullanici, email, true);
 
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 gün
+  // Oturum boşta kalınca düşer (bkz. lib/oturum.ts); çerez en uzun oturum süresi kadar yaşar
+  const simdi = new Date();
+  const expiresAt = new Date(simdi.getTime() + SUNUCU_BOSTA_MS);
   const oturum = await prisma.session.create({
-    data: { kullaniciId: kullanici.id, expiresAt },
+    data: { kullaniciId: kullanici.id, expiresAt, createdAt: simdi },
   });
 
   cookies().set("oturum", oturum.token, {
@@ -32,7 +35,7 @@ export async function girisYap(formData: FormData) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    expires: expiresAt,
+    expires: oturumSonu(simdi),
   });
 
   redirect("/panel");
