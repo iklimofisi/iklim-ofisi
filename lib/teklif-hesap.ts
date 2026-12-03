@@ -80,15 +80,34 @@ export function tarihYaz(d: Date) {
 // genel toplamla aynı esasta: KDV hariç teklifte KDV hariç, KDV dahilde dahil).
 // Böylece bölüm toplamlarının toplamı her zaman Genel Toplam'a eşittir.
 // Sıra: bölümler kalemlerde ilk göründükleri sırayla.
-// Birim fiyatı gizlenen bölümler (Teklif.fiyatGizliBolumler JSON dizisi; bozuk / boşsa hiçbiri)
-export function gizliFiyatBolumleri(json: string | null | undefined): Set<string> {
-  if (!json) return new Set();
+// Fiyatı gizlenen bölümler (Teklif.fiyatGizliBolumler JSON dizisi; bozuk / boşsa hiçbiri).
+// Dizideki her öğe bir bölümdür:
+//   "Bölüm adı"                         → bölümde hiç fiyat görünmez (satır fiyatı, satır tutarı,
+//                                         bölüm toplamı yok; tutarlar yalnız Genel Toplam'a girer)
+//   { "bolum": "Bölüm adı", "toplam": true } → satır fiyatları gizli, bölüm toplamı (götürü) görünür
+function gizliBolumKayitlari(json: string | null | undefined): { bolum: string; toplam: boolean }[] {
+  if (!json) return [];
   try {
     const v = JSON.parse(json);
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : []);
+    if (!Array.isArray(v)) return [];
+    const sonuc: { bolum: string; toplam: boolean }[] = [];
+    for (const x of v) {
+      const bolum = typeof x === "string" ? x : x && typeof x === "object" && typeof x.bolum === "string" ? x.bolum : "";
+      if (!bolum.trim() || sonuc.some((s) => s.bolum === bolum.trim())) continue;
+      sonuc.push({ bolum: bolum.trim(), toplam: typeof x === "object" && x !== null && x.toplam === true });
+    }
+    return sonuc;
   } catch {
-    return new Set();
+    return [];
   }
+}
+// Fiyatı gizlenen bütün bölümler
+export function gizliFiyatBolumleri(json: string | null | undefined): Set<string> {
+  return new Set(gizliBolumKayitlari(json).map((k) => k.bolum));
+}
+// Fiyatı gizlenen ama bölüm toplamı (götürü bedel) gösterilen bölümler
+export function toplamiGorunenBolumler(json: string | null | undefined): Set<string> {
+  return new Set(gizliBolumKayitlari(json).filter((k) => k.toplam).map((k) => k.bolum));
 }
 
 export function bolumToplamlari(kalemler: (KalemHesap & { bolum?: string | null })[]) {

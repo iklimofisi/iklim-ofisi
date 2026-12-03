@@ -79,6 +79,7 @@ export default function TeklifKalemleri({
   kurlar = null,
   birimli = true,
   gizliFiyatBolumleri = [],
+  toplamiGorunenBolumleri = [],
   fiyatRevizyonlari = [],
 }: {
   baslangic?: Satir[];
@@ -87,12 +88,26 @@ export default function TeklifKalemleri({
   paraBirimi?: string;
   kurlar?: { tarih: string; USD: number; EUR: number } | null; // TCMB efektif satış (1 birim = ? TL)
   birimli?: boolean; // ölçü birimi seçimi (müşteri teklifleri). Tedarikçi teklifi ekranında kapalı.
-  gizliFiyatBolumleri?: string[]; // PDF'te birim fiyatı gizlenen bölümler (müşteri teklifleri)
+  gizliFiyatBolumleri?: string[]; // PDF'te fiyatı gizlenen bölümler (müşteri teklifleri)
+  toplamiGorunenBolumleri?: string[]; // fiyatı gizli olup bölüm toplamı (götürü bedel) gösterilen bölümler
   // Düzenlemede: kayıtlı eski revizyonların kalem fiyatları ("Fiyatları geri yükle" için; en yeni önce)
   fiyatRevizyonlari?: FiyatRevizyonu[];
 }) {
-  // Bölüm bazında birim fiyat gizleme (PDF'te o bölümde yalnız bölüm toplamı görünür). Yalnız müşteri tekliflerinde.
+  // Bölüm bazında fiyat gizleme (PDF'te o bölümde fiyat görünmez; istenirse yalnız bölüm toplamı). Yalnız müşteri tekliflerinde.
   const [gizliBolumler, setGizliBolumler] = useState<Set<string>>(() => new Set(gizliFiyatBolumleri));
+  const [toplamliBolumler, setToplamliBolumler] = useState<Set<string>>(() => new Set(toplamiGorunenBolumleri));
+  // Bölüm kaldırılınca / adı değişince işaretleri de taşır
+  const bolumIsaretiTasi = (eski: string, yeni: string | null) => {
+    const tasi = (g: Set<string>) => {
+      if (!g.has(eski)) return g;
+      const n = new Set(g);
+      n.delete(eski);
+      if (yeni) n.add(yeni);
+      return n;
+    };
+    setGizliBolumler(tasi);
+    setToplamliBolumler(tasi);
+  };
   // State: Tüm kalemler
   const [satirlar, setSatirlar] = useState<Satir[]>(() => {
     if (baslangic && baslangic.length > 0) {
@@ -451,12 +466,7 @@ export default function TeklifKalemleri({
     )
       return;
     setSatirlar((prev) => prev.filter((s) => (s.bolum || "Genel Kalemler") !== bolumAdi));
-    setGizliBolumler((g) => {
-      if (!g.has(bolumAdi)) return g;
-      const n = new Set(g);
-      n.delete(bolumAdi);
-      return n;
-    });
+    bolumIsaretiTasi(bolumAdi, null);
   };
 
   // Katalogdan Ürün Seçildiğinde Fiyat ve Açıklamayı Doldur
@@ -711,13 +721,7 @@ export default function TeklifKalemleri({
       if (!birlestir) return;
     }
     setDuzenlenenBolum(null);
-    setGizliBolumler((g) => {
-      if (!g.has(eski)) return g;
-      const n = new Set(g);
-      n.delete(eski);
-      n.add(yeni);
-      return n;
-    });
+    bolumIsaretiTasi(eski, yeni);
     setSatirlar((onceki) =>
       bolumlereGoreDiz(onceki.map((s) => ((s.bolum || "Genel Kalemler") === eski ? { ...s, bolum: yeni } : s)))
     );
@@ -767,6 +771,10 @@ export default function TeklifKalemleri({
         [...gizliBolumler]
           .filter((b) => satirlar.some((s) => (s.bolum || "Genel Kalemler") === b))
           .map((b) => <input key={b} type="hidden" name="fiyatGizliBolum" value={b} />)}
+      {birimli &&
+        [...toplamliBolumler]
+          .filter((b) => gizliBolumler.has(b) && satirlar.some((s) => (s.bolum || "Genel Kalemler") === b))
+          .map((b) => <input key={`t-${b}`} type="hidden" name="fiyatGizliBolumToplam" value={b} />)}
       {/* PARA BİRİMİ DEĞİŞTİ → FİYATLARI ÇEVİRME ÖNERİSİ */}
       {cevirmeBekliyor && fiyatPb && (
         <div role="alert" className="bg-amber-50 border border-amber-300 rounded-md p-4 space-y-3">
@@ -958,10 +966,32 @@ export default function TeklifKalemleri({
               </span>
             </span>
             <span className="flex items-center gap-3">
+              {birimli && gizliBolumler.has(bolumAdi) && (
+                <label
+                  className="flex items-center gap-1 text-xs text-metin/60 cursor-pointer select-none"
+                  title="İşaretlerseniz bölümün altında bölüm toplamı (götürü bedel) yazar. İşaretlemezseniz bu bölümde hiç fiyat görünmez; tutarı yalnız Genel Toplam'a girer."
+                >
+                  <input
+                    type="checkbox"
+                    checked={toplamliBolumler.has(bolumAdi)}
+                    onChange={(e) => {
+                      const ac = e.target.checked;
+                      setToplamliBolumler((g) => {
+                        const n = new Set(g);
+                        if (ac) n.add(bolumAdi);
+                        else n.delete(bolumAdi);
+                        return n;
+                      });
+                    }}
+                    className="accent-soguk"
+                  />
+                  Bölüm toplamını göster
+                </label>
+              )}
               {birimli && (
                 <label
                   className="flex items-center gap-1 text-xs text-metin/60 cursor-pointer select-none"
-                  title="PDF'te bu bölümdeki kalemlerin birim fiyatı ve satır tutarı görünmez; bölümün altında yalnız bölüm toplamı yazar."
+                  title="PDF'te ve teklif sayfasında bu bölümdeki kalemlerin birim fiyatı ve satır tutarı görünmez. Bölüm toplamı da yazmaz (istenirse yandaki kutuyla açılır); tutar Genel Toplam'a girer."
                 >
                   <input
                     type="checkbox"
@@ -1294,4 +1324,4 @@ export default function TeklifKalemleri({
       </button>
     </div>
   );
-}
+}

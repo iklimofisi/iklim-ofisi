@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import { LIBERATION_SANS_NORMAL, LIBERATION_SANS_KALIN } from "@/lib/pdf-fontlari";
 import { PDF_LOGO_JPEG_BASE64, PDF_LOGO_ORAN } from "@/lib/pdf-logo";
 import { teklifTlKarsiligi, TL_NOTU } from "@/lib/musteri-kur";
-import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi, bolumToplamlari, gizliFiyatBolumleri } from "@/lib/teklif-hesap";
+import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi, bolumToplamlari, gizliFiyatBolumleri, toplamiGorunenBolumler } from "@/lib/teklif-hesap";
 import { sablonlariGrupla, notlariUygula } from "@/lib/sablon";
 import { ISTIRAK_METNI } from "@/lib/kurumsal";
 import { miktarYaz } from "@/lib/birimler";
@@ -274,8 +274,11 @@ export async function teklifPdfOlustur(teklif: any, sirket: any, onay?: TeklifPd
   const bolumOzet = bolumToplamlari(teklif.kalemler ?? []);
   const bolumToplamiGoster = fiyatli && bolumOzet.length > 1;
   const bolumTutari = new Map(bolumOzet.map((b) => [b.bolum, b.tutar]));
-  // Birim fiyatı gizlenen bölümlerde satırlarda fiyat / tutar yazmaz; yalnız bölüm toplamı görünür
+  // Fiyatı gizlenen bölümlerde satırlarda fiyat / tutar yazmaz; bölüm toplamı yalnız "toplamı göster"
+  // seçilen bölümde (götürü bedel) yazar. Tamamen gizli bölüm varsa alttaki bölüm özeti de çıkmaz.
   const gizliBolumler = gizliFiyatBolumleri(teklif.fiyatGizliBolumler);
+  const toplamliGizliBolumler = toplamiGorunenBolumler(teklif.fiyatGizliBolumler);
+  const bolumOzetiGoster = bolumToplamiGoster && !bolumOzet.some((b) => gizliBolumler.has(b.bolum) && !toplamliGizliBolumler.has(b.bolum));
 
   for (const [bolumAdi, kalemler] of bolumler) {
     const bolumGizli = fiyatli && gizliBolumler.has(bolumAdi);
@@ -322,7 +325,7 @@ export async function teklifPdfOlustur(teklif: any, sirket: any, onay?: TeklifPd
     });
 
     // Tek kalemli bölümde bölüm toplamı satır tutarıyla aynı; tekrar yazılmaz
-    if ((bolumToplamiGoster && kalemler.length > 1) || bolumGizli) {
+    if (bolumGizli ? toplamliGizliBolumler.has(bolumAdi) : bolumToplamiGoster && kalemler.length > 1) {
       if (yerAc(9)) tabloBasligi();
       cizgi(X_ADET - 20, y, SAG, y, METIN_40, 0.3);
       yazi(8, true, SOGUK_DIM);
@@ -338,7 +341,7 @@ export async function teklifPdfOlustur(teklif: any, sirket: any, onay?: TeklifPd
   // 5. GENEL TOPLAM — "Genel Toplam   10.250,00 € + KDV"
   // ---------------------------------------------------------------------------
   const toplam = musteriToplami(teklif);
-  if (bolumToplamiGoster) {
+  if (bolumOzetiGoster) {
     // Genel toplamın üstünde bölüm özeti
     yerAc(bolumOzet.length * 5 + 26);
     yazi(8.5, false, METIN_70);

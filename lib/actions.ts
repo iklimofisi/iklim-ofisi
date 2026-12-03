@@ -233,12 +233,15 @@ function ozelNotlarVerisi(formData: FormData, sablonIds: string[]): string | nul
   return Object.keys(sonuc).length ? JSON.stringify(sonuc) : null;
 }
 
-// Birim fiyatı gizlenecek bölümler (formdaki "fiyatGizliBolum" işaretleri); yalnız teklifte
-// gerçekten bulunan bölümler saklanır. Hiçbiri yoksa null.
+// Fiyatı gizlenecek bölümler (formdaki "fiyatGizliBolum" işaretleri); yalnız teklifte gerçekten
+// bulunan bölümler saklanır. "fiyatGizliBolumToplam" işaretli bölümde bölüm toplamı (götürü bedel)
+// görünür, diğerlerinde bölümde hiç fiyat görünmez (bkz. lib/teklif-hesap.ts). Hiçbiri yoksa null.
 function fiyatGizliBolumVerisi(formData: FormData, kalemler: ReturnType<typeof kalemleriOku>): string | null {
   const mevcut = new Set(kalemler.map((k) => k.bolum || "Genel Kalemler"));
-  const secili = [...new Set((formData.getAll("fiyatGizliBolum") as string[]).map((x) => String(x).trim()))].filter((b) => b && mevcut.has(b));
-  return secili.length ? JSON.stringify(secili.slice(0, 200)) : null;
+  const oku = (ad: string) => [...new Set((formData.getAll(ad) as string[]).map((x) => String(x).trim()))].filter((b) => b && mevcut.has(b));
+  const secili = oku("fiyatGizliBolum");
+  const toplamli = new Set(oku("fiyatGizliBolumToplam"));
+  return secili.length ? JSON.stringify(secili.slice(0, 200).map((b) => (toplamli.has(b) ? { bolum: b, toplam: true } : b))) : null;
 }
 
 // Kalemi veritabanına yazılacak alanlara indirger (formdaki eskiId alanı yazılmaz)

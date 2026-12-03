@@ -8,7 +8,7 @@ import OtomatikYazdir from "@/components/OtomatikYazdir";
 import TeklifDurumSecici from "@/components/TeklifDurumSecici";
 import { getSirketAyarlari } from "@/lib/sirket";
 import TeklifEpostaGonderModal from "@/components/TeklifEpostaGonderModal"; // MODAL İMPORT EDİLDİ
-import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi, tarihYaz, bolumToplamlari, gizliFiyatBolumleri } from "@/lib/teklif-hesap";
+import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi, tarihYaz, bolumToplamlari, gizliFiyatBolumleri, toplamiGorunenBolumler } from "@/lib/teklif-hesap";
 import { sablonlariGrupla, notlariUygula } from "@/lib/sablon";
 import { ISTIRAK_METNI } from "@/lib/kurumsal";
 import TeklifWhatsapp from "@/components/TeklifWhatsapp";
@@ -159,10 +159,15 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
   // Birden fazla bölüm varsa her bölümün altında "… Toplamı" satırı ve genel
   // toplamın üstünde bölüm özeti gösterilir (birim fiyatlar gizliyse gösterilmez)
   const bolumler = bolumToplamlari(teklif.kalemler);
-  const bolumToplamiGoster = teklif.birimFiyatGoster && bolumler.length > 1;
   const bolumTutari = new Map(bolumler.map((b) => [b.bolum, b.tutar]));
-  // Birim fiyatı gizlenen bölümler: satırlarda fiyat / tutar yok, yalnız bölüm toplamı (PDF ile aynı)
+  // Fiyatı gizlenen bölümler: satırlarda fiyat / tutar yok. Bölüm toplamı yalnız "toplamı göster"
+  // seçilen bölümde (götürü bedel) yazar; diğerlerinde bölümde hiç fiyat görünmez (PDF ile aynı).
   const gizliBolumler = gizliFiyatBolumleri(teklif.fiyatGizliBolumler);
+  const toplamliGizliBolumler = toplamiGorunenBolumler(teklif.fiyatGizliBolumler);
+  const tamGizliVar = bolumler.some((b) => gizliBolumler.has(b.bolum) && !toplamliGizliBolumler.has(b.bolum));
+  // Genel toplamın üstündeki bölüm özeti fiyatı tamamen gizlenen bölümün tutarını açık edeceği için o zaman çıkmaz
+  const bolumToplamiGoster = teklif.birimFiyatGoster && bolumler.length > 1;
+  const bolumOzetiGoster = bolumToplamiGoster && !tamGizliVar;
   const ilkTarih = ilkHazirlanmaTarihi(teklif);
 
   // Teklifin muhatabı: seçilen yetkili, yoksa müşterinin ana yetkilisi
@@ -649,7 +654,9 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
 
                 {/* Bölüm toplamı: yalnızca birden fazla kalemli bölümlerde
                     (tek kalemde satır tutarıyla aynı olacağı için tekrar yazılmaz) */}
-                {((bolumToplamiGoster && kalemler.length > 1) || (teklif.birimFiyatGoster && gizliBolumler.has(bolumAdi))) && (
+                {(gizliBolumler.has(bolumAdi)
+                  ? teklif.birimFiyatGoster && toplamliGizliBolumler.has(bolumAdi)
+                  : bolumToplamiGoster && kalemler.length > 1) && (
                   <tr className="break-inside-avoid">
                     <td colSpan={3} className="pt-1.5 pb-1 pr-4 text-right text-xs text-metin/60">
                       {bolumAdi} toplamı
@@ -667,7 +674,7 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
         {/* DİP TOPLAM */}
         <div className="flex justify-end mb-12">
           <div className="w-full sm:w-auto sm:min-w-[18rem] text-sm">
-            {bolumToplamiGoster && (
+            {bolumOzetiGoster && (
               <div className="mb-2 space-y-1">
                 {bolumler.map((b) => (
                   <div key={b.bolum} className="flex justify-between gap-6 text-metin/70 text-xs tabular-nums">
@@ -767,4 +774,4 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
       )}
     </div>
   );
-}
+}

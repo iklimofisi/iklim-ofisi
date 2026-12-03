@@ -12,7 +12,7 @@ import MontajSecimi from "@/components/MontajSecimi";
 import { montajKalemleri } from "@/lib/montaj";
 import { ozelNotlariOku } from "@/lib/sablon";
 import KaydetButonu from "@/components/KaydetButonu";
-import { gizliFiyatBolumleri } from "@/lib/teklif-hesap";
+import { gizliFiyatBolumleri, toplamiGorunenBolumler } from "@/lib/teklif-hesap";
 import { sayfaYetkisi } from "@/lib/oturum";
 
 export const dynamic = "force-dynamic";
@@ -132,6 +132,7 @@ export default async function TeklifKopyala({
         <TeklifKalemleri
           kurlar={kurlar}
           gizliFiyatBolumleri={[...gizliFiyatBolumleri(kaynak.fiyatGizliBolumler)]}
+          toplamiGorunenBolumleri={[...toplamiGorunenBolumler(kaynak.fiyatGizliBolumler)]}
           markalar={markalar.map((m) => ({ id: m.id, ad: m.ad }))}
           urunler={urunler.map((u) => ({
             id: u.id,
