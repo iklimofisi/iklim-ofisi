@@ -4,7 +4,7 @@ import { PDF_LOGO_JPEG_BASE64, PDF_LOGO_ORAN } from "@/lib/pdf-logo";
 import { teklifTlKarsiligi, TL_NOTU } from "@/lib/musteri-kur";
 import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi, bolumToplamlari, gizliFiyatBolumleri, toplamiGorunenBolumler } from "@/lib/teklif-hesap";
 import { sablonlariGrupla, notlariUygula } from "@/lib/sablon";
-import { ISTIRAK_METNI } from "@/lib/kurumsal";
+import { belgeMarkaNotu } from "@/lib/kurumsal";
 import { miktarYaz } from "@/lib/birimler";
 
 // -----------------------------------------------------------------------------
@@ -125,9 +125,10 @@ export async function teklifPdfOlustur(teklif: any, sirket: any, onay?: TeklifPd
   doc.text(metin(sirket.unvan || "İklim Ofisi"), bx, sy);
   sy += 4.3;
   // Bağlı olunan şirket (teklif sayfasındaki gibi, unvanın hemen altında)
-  if (ISTIRAK_METNI) {
+  const markaNotu = belgeMarkaNotu(sirket);
+  if (markaNotu) {
     yazi(7, false, METIN_60);
-    const istirak: string[] = doc.splitTextToSize(ISTIRAK_METNI, 110);
+    const istirak: string[] = doc.splitTextToSize(metin(markaNotu), 110);
     doc.text(istirak, bx, sy);
     sy += 3.4 * istirak.length + 0.4;
   }

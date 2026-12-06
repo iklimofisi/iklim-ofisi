@@ -12,6 +12,7 @@ const MESAJLAR: Record<string, string> = {
   "sablon-guncellendi": "Teklif notu kaydedildi.",
   "sablon-silindi": "Teklif notu silindi.",
   "sirket-kaydedildi": "Şirket bilgileri kaydedildi.",
+  "kurumsal-kaydedildi": "Kurumsal site ayarları kaydedildi; sitede hemen görünür.",
   kaydedildi: "Kaydedildi.",
   "eposta-gonderildi": "E-posta gönderildi.",
   "teklif-olusturuldu": "Teklif kaydedildi.",
@@ -50,6 +51,7 @@ const MESAJLAR: Record<string, string> = {
 
 // Hata bildirimleri kırmızı görünür ve daha uzun kalır
 const HATALAR: Record<string, string> = {
+  "kurumsal-sql-eksik": "Kaydedilemedi: önce Neon'da prisma/manuel/2026-12-06_kurumsal_site_ayarlari.sql dosyası çalıştırılmalı.",
   "eposta-hatasi": "E-posta GÖNDERİLEMEDİ. Tekrar deneyin; sürerse nedeni Ayarlar → E-posta Durumu bölümünde görünür.",
   "eposta-kur-hatasi": "E-posta GÖNDERİLMEDİ: TL karşılığı için kur yazılmadı ya da anlaşılamadı (örn. 50,75). Kuru düzeltip yeniden gönderin.",
   "eposta-test-hata": "Deneme e-postası GÖNDERİLEMEDİ. Nedeni aşağıdaki listede yazıyor.",

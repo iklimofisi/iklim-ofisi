@@ -7,7 +7,7 @@
 
 import type { Dil } from "@/lib/dil";
 import { SITE_METNI } from "@/lib/site-metin";
-import { SOSYAL_MEDYA } from "@/lib/kurumsal";
+import { sosyalMedyaAl } from "@/lib/kurumsal";
 
 export const SITE = "https://iklimofisi.com";
 
@@ -56,7 +56,7 @@ type Sirket = {
   email: string | null;
 };
 
-export function IsletmeYapisalVerisi({ sirket, dil = "tr" }: { sirket: Sirket; dil?: Dil }) {
+export function IsletmeYapisalVerisi({ sirket, dil = "tr", sosyal }: { sirket: Sirket; dil?: Dil; sosyal?: string[] }) {
   const telefonlar = telefonlariAyir(sirket.telefon);
   const adres = adresAyir(sirket.adres);
   const veri: Record<string, unknown> = {
@@ -81,7 +81,7 @@ export function IsletmeYapisalVerisi({ sirket, dil = "tr" }: { sirket: Sirket; d
           },
         }
       : {}),
-    sameAs: SOSYAL_MEDYA.map((s) => s.url),
+    sameAs: sosyal ?? sosyalMedyaAl(null).map((s) => s.url),
     areaServed: adres.il ? [adres.il, "Türkiye"] : ["İstanbul", "Türkiye"],
     ...(telefonlar.length
       ? {

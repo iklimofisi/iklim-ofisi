@@ -11,6 +11,29 @@ export type SirketAyarlari = {
   vergiDairesi: string | null;
   vergiNo: string | null;
   whatsapp: string | null;
+  // Kurumsal site (Panel → Ayarlar → Kurumsal site). NULL = varsayılan, "" = gösterme
+  markaNotu: string | null;
+  markaNotuEn: string | null;
+  markaNotuDe: string | null;
+  markaNotuBelgede: boolean;
+  instagram: string | null;
+  linkedin: string | null;
+  facebook: string | null;
+  youtube: string | null;
+  hakkimizda: string | null;
+};
+
+// Kurumsal site sütunları veritabanına henüz eklenmemişse kullanılan boş değerler
+const KURUMSAL_BOS = {
+  markaNotu: null,
+  markaNotuEn: null,
+  markaNotuDe: null,
+  markaNotuBelgede: false,
+  instagram: null,
+  linkedin: null,
+  facebook: null,
+  youtube: null,
+  hakkimizda: null,
 };
 
 const VARSAYILAN: SirketAyarlari = {
@@ -23,6 +46,7 @@ const VARSAYILAN: SirketAyarlari = {
   vergiDairesi: null,
   vergiNo: null,
   whatsapp: null,
+  ...KURUMSAL_BOS,
 };
 
 const ALANLAR = {
@@ -36,19 +60,40 @@ const ALANLAR = {
   vergiNo: true,
 } as const;
 
+const KURUMSAL_ALANLAR = {
+  markaNotu: true,
+  markaNotuEn: true,
+  markaNotuDe: true,
+  markaNotuBelgede: true,
+  instagram: true,
+  linkedin: true,
+  facebook: true,
+  youtube: true,
+  hakkimizda: true,
+} as const;
+
 async function veritabanindanOku(): Promise<SirketAyarlari> {
   let ayarlar: SirketAyarlari | null = null;
   try {
     ayarlar = await prisma.sirketAyarlari.findUnique({
       where: { id: "default" },
-      select: { ...ALANLAR, whatsapp: true },
+      select: { ...ALANLAR, whatsapp: true, ...KURUMSAL_ALANLAR },
     });
   } catch (hata) {
-    // Veritabanına "whatsapp" sütunu henüz eklenmediyse site çökmesin:
-    // eski alanlarla devam et.
-    console.warn("[sirket] ayarlar tam okunamadı, eski alanlarla devam:", hata instanceof Error ? hata.message : hata);
-    const eski = await prisma.sirketAyarlari.findUnique({ where: { id: "default" }, select: ALANLAR });
-    ayarlar = eski ? { ...eski, whatsapp: null } : null;
+    // Kurumsal site sütunları (prisma/manuel/2026-12-06_kurumsal_site_ayarlari.sql) henüz
+    // eklenmediyse site çökmesin: önceki alanlarla devam et (varsayılan marka notu / hesaplar görünür).
+    console.warn("[sirket] ayarlar tam okunamadı, önceki alanlarla devam:", hata instanceof Error ? hata.message : hata);
+    try {
+      const onceki = await prisma.sirketAyarlari.findUnique({
+        where: { id: "default" },
+        select: { ...ALANLAR, whatsapp: true },
+      });
+      ayarlar = onceki ? { ...onceki, ...KURUMSAL_BOS } : null;
+    } catch {
+      // Veritabanına "whatsapp" sütunu da yoksa en eski alanlarla devam et.
+      const eski = await prisma.sirketAyarlari.findUnique({ where: { id: "default" }, select: ALANLAR });
+      ayarlar = eski ? { ...eski, whatsapp: null, ...KURUMSAL_BOS } : null;
+    }
   }
 
   // Veritabanı henüz boşsa varsayılan dön
@@ -60,7 +105,7 @@ async function veritabanindanOku(): Promise<SirketAyarlari> {
 // kaydedilince önbellek hemen yenilenir (revalidateTag("sirket-ayarlari")).
 export const SIRKET_ETIKETI = "sirket-ayarlari";
 
-export const getSirketAyarlari = unstable_cache(veritabanindanOku, ["sirket-ayarlari-v1"], {
+export const getSirketAyarlari = unstable_cache(veritabanindanOku, ["sirket-ayarlari-v2"], {
   tags: [SIRKET_ETIKETI],
   revalidate: 3600,
 });

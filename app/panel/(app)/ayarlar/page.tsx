@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { sablonEkle, sablonGuncelle, sablonSil, sirketAyarlariGuncelle, epostaTestiGonder } from "@/lib/actions";
+import { sablonEkle, sablonGuncelle, sablonSil, sirketAyarlariGuncelle, kurumsalSiteGuncelle, epostaTestiGonder } from "@/lib/actions";
+import { markaNotuAl, sosyalMedyaAl, hakkimizdaAl } from "@/lib/kurumsal";
+import { HAKKIMIZDA_TR } from "@/lib/hakkimizda-metin";
 import { epostaAyarOzeti } from "@/lib/eposta";
 import { getSirketAyarlari } from "@/lib/sirket";
 import { suankiKullanici } from "@/lib/oturum"; // YETKİ KONTROLÜ İÇİN EKLENDİ
@@ -52,6 +54,10 @@ export default async function AyarlarSayfasi() {
     minute: "2-digit",
   });
   const gruplar = sablonlariGrupla(sablonlar);
+  // Kurumsal site: kayıtlı değer yoksa sitede şu an görünen hazır metin gösterilir
+  const sosyal = Object.fromEntries(sosyalMedyaAl(sirket).map((h) => [h.ad, h.url]));
+  const hakkimizda = hakkimizdaAl(sirket);
+  const girisMetni = hakkimizda.giris || `${sirket.unvan}${HAKKIMIZDA_TR.giris}`;
 
   return (
     <div>
@@ -61,6 +67,7 @@ export default async function AyarlarSayfasi() {
       <nav aria-label="Ayar bölümleri" className="flex flex-wrap gap-1 border-b border-hat mb-6 sticky top-0 bg-zemin z-10 print:hidden">
         {[
           ["#sirket", "Şirket bilgileri"],
+          ["#kurumsal-site", "Kurumsal site"],
           ["#eposta", "E-posta"],
           ["#teklif-notlari", "Teklif notları"],
         ].map(([h, ad]) => (
@@ -185,6 +192,156 @@ export default async function AyarlarSayfasi() {
 
           <div className="pt-2">
             <KaydetButonu basari={null}>Şirket Bilgilerini Kaydet</KaydetButonu>
+          </div>
+        </form>
+      </div>
+
+      {/* KURUMSAL SİTE: alt bilgideki marka notu, sosyal medya, Hakkımızda metinleri */}
+      <div id="kurumsal-site" className="bg-yuzey border border-hat rounded-lg p-5 mb-8 scroll-mt-14">
+        <h2 className="font-display font-medium text-metin mb-1">🌐 Kurumsal Site</h2>
+        <p className="text-xs text-metin/60 mb-4">
+          Sitedeki marka notu, sosyal medya hesapları ve Hakkımızda sayfası buradan düzenlenir. Kaydedince sitede hemen görünür.
+        </p>
+
+        <form action={kurumsalSiteGuncelle} className="space-y-5">
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-semibold text-metin mb-1">Marka notu (sitenin en altında, küçük yazıyla)</legend>
+            <div>
+              <label className="block text-xs font-medium text-metin/60 mb-1">Türkçe</label>
+              <input
+                name="markaNotu"
+                maxLength={300}
+                defaultValue={markaNotuAl(sirket, "tr")}
+                placeholder="Örn: İklim Ofisi, bir Metatron Mekanik markasıdır. — boş bırakılırsa gösterilmez"
+                className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-metin/60 mb-1">İngilizce sayfalarda</label>
+                <input
+                  name="markaNotuEn"
+                  maxLength={300}
+                  defaultValue={markaNotuAl(sirket, "en")}
+                  placeholder="Boş bırakılırsa İngilizce sayfada gösterilmez"
+                  className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-metin/60 mb-1">Almanca sayfalarda</label>
+                <input
+                  name="markaNotuDe"
+                  maxLength={300}
+                  defaultValue={markaNotuAl(sirket, "de")}
+                  placeholder="Boş bırakılırsa Almanca sayfada gösterilmez"
+                  className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <label className="flex items-start gap-2 text-xs text-metin/70">
+              <input type="checkbox" name="markaNotuBelgede" defaultChecked={sirket.markaNotuBelgede} className="mt-0.5" />
+              <span>
+                Bu not teklif, sözleşme ve fiyat listesi belgelerinde (PDF ve müşteri linki) de firma adının altında görünsün.
+                <span className="block text-metin/50">İşaretli değilse yalnızca sitenin altında görünür.</span>
+              </span>
+            </label>
+          </fieldset>
+
+          <fieldset className="space-y-3 pt-4 border-t border-hat">
+            <legend className="text-sm font-semibold text-metin mb-1">Sosyal medya (boş bırakılan hesap sitede görünmez)</legend>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {(
+                [
+                  ["instagram", "Instagram", "https://www.instagram.com/..."],
+                  ["linkedin", "LinkedIn", "https://www.linkedin.com/company/..."],
+                  ["facebook", "Facebook", "https://www.facebook.com/..."],
+                  ["youtube", "YouTube", "https://www.youtube.com/@..."],
+                ] as const
+              ).map(([ad, etiket, ornek]) => (
+                <div key={ad}>
+                  <label className="block text-xs font-medium text-metin/60 mb-1">{etiket}</label>
+                  <input
+                    name={ad}
+                    inputMode="url"
+                    defaultValue={sosyal[etiket] ?? ""}
+                    placeholder={ornek}
+                    className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-3 pt-4 border-t border-hat">
+            <legend className="text-sm font-semibold text-metin mb-1">Hakkımızda sayfası (Türkçe)</legend>
+            <p className="text-xs text-metin/50">
+              Boş bırakılan alanda sitedeki hazır metin görünür. İngilizce ve Almanca sayfalar hazır çeviriyle kalır; ortak adları tüm dillerde görünür.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-metin/60 mb-1">Giriş paragrafı</label>
+              <textarea
+                name="hakkimizdaGiris"
+                rows={4}
+                maxLength={3000}
+                defaultValue={girisMetni}
+                className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid md:grid-cols-2 gap-4">
+              {[1, 2].map((no) => {
+                const kayit = hakkimizda.ortaklar[no - 1];
+                const hazir = HAKKIMIZDA_TR.ortaklar[no - 1];
+                return (
+                  <div key={no} className="border border-hat rounded-md p-3 space-y-2">
+                    <p className="text-xs font-semibold text-metin/70">{no}. Kurucu ortak</p>
+                    <input
+                      name={`ortak${no}Ad`}
+                      maxLength={120}
+                      defaultValue={kayit.ad}
+                      placeholder="Ad Soyad (boş bırakılırsa isim gösterilmez)"
+                      className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        name={`ortak${no}Unvan`}
+                        maxLength={120}
+                        defaultValue={kayit.unvan || hazir.unvan}
+                        placeholder="Unvan"
+                        className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                      />
+                      <input
+                        name={`ortak${no}Rozet`}
+                        maxLength={60}
+                        defaultValue={kayit.rozet || hazir.rozet}
+                        placeholder="Rozet (ör. 20+ Yıl Deneyim)"
+                        className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <input
+                      name={`ortak${no}Rol`}
+                      maxLength={120}
+                      defaultValue={kayit.rol || hazir.rol}
+                      placeholder="Görev"
+                      className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                    />
+                    <textarea
+                      name={`ortak${no}Metin`}
+                      rows={4}
+                      maxLength={2000}
+                      defaultValue={kayit.metin || hazir.metin}
+                      className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <a href="/hakkimizda" target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-soguk-dim hover:underline">
+              Hakkımızda sayfasını yeni sekmede aç →
+            </a>
+          </fieldset>
+
+          <div className="pt-2">
+            <KaydetButonu basari={null}>Kurumsal Site Ayarlarını Kaydet</KaydetButonu>
           </div>
         </form>
       </div>

@@ -10,7 +10,7 @@ import { getSirketAyarlari } from "@/lib/sirket";
 import TeklifEpostaGonderModal from "@/components/TeklifEpostaGonderModal"; // MODAL İMPORT EDİLDİ
 import { musteriToplami, ilkHazirlanmaTarihi, musteriTeklifTarihi, kosulCumlesi, tarihYaz, bolumToplamlari, gizliFiyatBolumleri, toplamiGorunenBolumler } from "@/lib/teklif-hesap";
 import { sablonlariGrupla, notlariUygula } from "@/lib/sablon";
-import { ISTIRAK_METNI } from "@/lib/kurumsal";
+import { belgeMarkaNotu } from "@/lib/kurumsal";
 import TeklifWhatsapp from "@/components/TeklifWhatsapp";
 import { getTcmbKurlari } from "@/lib/kur";
 import GorusmeFormu from "@/components/GorusmeFormu";
@@ -520,7 +520,7 @@ export default async function TeklifDetay({ params }: { params: { id: string } }
             <LogoIsaret boyut={44} baslik={sirket.unvan} className="shrink-0" />
             <div>
               <p className="font-display font-bold text-lg text-metin">{sirket.unvan}</p>
-              {ISTIRAK_METNI && <p className="text-[11px] text-metin/60 font-medium">{ISTIRAK_METNI}</p>}
+              {belgeMarkaNotu(sirket) && <p className="text-[11px] text-metin/60 font-medium">{belgeMarkaNotu(sirket)}</p>}
               {sirket.slogan && <p className="text-xs text-metin/60 font-medium">{sirket.slogan}</p>}
               {sirket.adres && <p className="text-xs text-metin/50 mt-1">{sirket.adres}</p>}
               <p className="text-xs text-metin/50">

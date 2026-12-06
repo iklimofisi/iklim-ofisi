@@ -4,7 +4,7 @@ import { LogoIsaret } from "@/components/Logo";
 import { paylasilanFiyatListesi, fiyatLinkiGoruntulendi } from "@/lib/fiyat-paylasim";
 import { onizlemeBotuMu } from "@/lib/teklif-paylasim";
 import { getSirketAyarlari } from "@/lib/sirket";
-import { ISTIRAK_METNI } from "@/lib/kurumsal";
+import { belgeMarkaNotu } from "@/lib/kurumsal";
 import { whatsappLinki } from "@/lib/gorusme";
 
 // -----------------------------------------------------------------------------
@@ -74,7 +74,7 @@ export default async function FiyatListesiLinki({ params }: { params: { anahtar:
           <LogoIsaret boyut={40} baslik={sirket.unvan} className="shrink-0" />
           <div className="min-w-0">
             <p className="font-bold text-slate-800 leading-tight">{sirket.unvan}</p>
-            {ISTIRAK_METNI && <p className="text-[11px] text-slate-500">{ISTIRAK_METNI}</p>}
+            {belgeMarkaNotu(sirket) && <p className="text-[11px] text-slate-500">{belgeMarkaNotu(sirket)}</p>}
           </div>
         </div>
 

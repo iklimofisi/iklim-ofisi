@@ -7,7 +7,7 @@ import { teklifLinktenOnayla } from "@/lib/teklif-onay";
 import { getSirketAyarlari } from "@/lib/sirket";
 import { musteriToplami, musteriTeklifTarihi } from "@/lib/teklif-hesap";
 import { teklifTlKarsiligi, TL_NOTU } from "@/lib/musteri-kur";
-import { ISTIRAK_METNI } from "@/lib/kurumsal";
+import { belgeMarkaNotu } from "@/lib/kurumsal";
 import { whatsappLinki } from "@/lib/gorusme";
 
 // -----------------------------------------------------------------------------
@@ -116,7 +116,7 @@ export default async function TeklifLinki({
           <LogoIsaret boyut={40} baslik={sirket.unvan} className="shrink-0" />
           <div className="min-w-0">
             <p className="font-bold text-slate-800 leading-tight">{sirket.unvan}</p>
-            {ISTIRAK_METNI && <p className="text-[11px] text-slate-500">{ISTIRAK_METNI}</p>}
+            {belgeMarkaNotu(sirket) && <p className="text-[11px] text-slate-500">{belgeMarkaNotu(sirket)}</p>}
           </div>
         </div>
 

@@ -1073,6 +1073,62 @@ export async function sirketAyarlariGuncelle(formData: FormData) {
   redirect(`${donus === "/panel/ayarlar/sirket" ? donus : "/panel/ayarlar"}?mesaj=sirket-kaydedildi`);
 }
 
+// KURUMSAL SİTE AYARLARI (Panel → Ayarlar → Kurumsal site):
+// alt bilgideki marka notu, sosyal medya hesapları ve Hakkımızda (Türkçe) metinleri.
+// Yalnız bu bölümün alanlarını günceller; şirket unvanı, adres vb. bilgilere dokunmaz.
+export async function kurumsalSiteGuncelle(formData: FormData) {
+  const giren = await yetki("kurumsalSiteGuncelle", formData);
+  if (!giren || giren.rol !== "ADMIN") return;
+
+  const metin = (ad: string, sinir: number) => String(formData.get(ad) ?? "").trim().slice(0, sinir);
+  // Sosyal medya: yalnız http(s) adresi kabul edilir; boş = sitede gösterme
+  const adres = (ad: string) => {
+    const v = metin(ad, 500);
+    if (!v) return "";
+    if (/^https?:\/\//i.test(v)) return v;
+    if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(v)) return `https://${v}`;
+    return "";
+  };
+  const ortak = (i: number) => ({
+    ad: metin(`ortak${i}Ad`, 120),
+    unvan: metin(`ortak${i}Unvan`, 120),
+    rol: metin(`ortak${i}Rol`, 120),
+    rozet: metin(`ortak${i}Rozet`, 60),
+    metin: metin(`ortak${i}Metin`, 2000),
+  });
+
+  const veri = {
+    markaNotu: metin("markaNotu", 300),
+    markaNotuEn: metin("markaNotuEn", 300),
+    markaNotuDe: metin("markaNotuDe", 300),
+    markaNotuBelgede: formData.get("markaNotuBelgede") === "on",
+    instagram: adres("instagram"),
+    linkedin: adres("linkedin"),
+    facebook: adres("facebook"),
+    youtube: adres("youtube"),
+    hakkimizda: JSON.stringify({ giris: metin("hakkimizdaGiris", 3000), ortaklar: [ortak(1), ortak(2)] }),
+  };
+
+  try {
+    await prisma.sirketAyarlari.upsert({
+      where: { id: "default" },
+      create: { id: "default", ...veri },
+      update: veri,
+      select: { id: true },
+    });
+  } catch (hata) {
+    // Yeni sütunlar veritabanına henüz eklenmediyse (P2022) hiçbir şey değiştirmeden bildir
+    const kod = (hata as { code?: string } | null)?.code;
+    if (kod === "P2022") redirect("/panel/ayarlar?mesaj=kurumsal-sql-eksik#kurumsal-site");
+    throw hata;
+  }
+
+  revalidateTag(SIRKET_ETIKETI);
+  revalidatePath("/panel/ayarlar");
+  revalidatePath("/", "layout");
+  redirect("/panel/ayarlar?mesaj=kurumsal-kaydedildi#kurumsal-site");
+}
+
 // --- Ayarlar (Teklif Şablonları / Teklif Notları) ---
 // baslik     → yalnızca panelde görünen ad/kod (örn. "Ödeme Koşulları (Ç-9)")
 // grupBaslik → müşteriye giden başlık (örn. "Ödeme Koşulları"); boş bırakılırsa

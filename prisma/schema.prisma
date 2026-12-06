@@ -597,6 +597,16 @@ model SirketAyarlari {
   vergiNo      String?
   whatsapp     String?  // Sitede görünen WhatsApp numarası (boşsa WhatsApp butonu çıkmaz)
   satinalmaOnayEsigi Float? // Satınalma siparişi onay eşiği (TL, KDV hariç). Altındaki siparişler kendiliğinden onaylanır; boşsa yöneticinin açtıkları dışında hepsi onay bekler
+  // KURUMSAL SİTE (Panel → Ayarlar → Kurumsal site). NULL = hiç kaydedilmedi (varsayılan kullanılır), "" = gösterme
+  markaNotu        String?  // Sitenin en altındaki küçük marka notu (Türkçe), ör. "İklim Ofisi, bir Metatron Mekanik markasıdır."
+  markaNotuEn      String?  // Aynı not, İngilizce sayfalarda
+  markaNotuDe      String?  // Aynı not, Almanca sayfalarda
+  markaNotuBelgede Boolean  @default(false) // true ise not teklif / sözleşme / fiyat listesi belgelerinde de görünür
+  instagram        String?
+  linkedin         String?
+  facebook         String?
+  youtube          String?
+  hakkimizda       String?  // Hakkımızda sayfası Türkçe metinleri (JSON). Boş alanlar sitedeki hazır metinle gösterilir
   updatedAt    DateTime @updatedAt
 }
 

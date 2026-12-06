@@ -3,7 +3,7 @@ import { LogoIsaret } from "@/components/Logo";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSirketAyarlari } from "@/lib/sirket";
-import { ISTIRAK_METNI } from "@/lib/kurumsal";
+import { belgeMarkaNotu } from "@/lib/kurumsal";
 import YazdirButon from "@/components/YazdirButon";
 import { kalemleriOku, maddeleriOku, sozlesmeHesap, paraYaz, tutariYaziyla, sayiyiYaziyla, sozlesmeNo } from "@/lib/sozlesme";
 import { miktarYaz } from "@/lib/birimler";
@@ -85,7 +85,7 @@ export default async function SozlesmeYazdir({ params }: { params: { id: string 
             <LogoIsaret boyut={38} baslik={sirket.unvan} className="shrink-0" />
             <div>
               <p className="font-display font-bold text-base">{sirket.unvan}</p>
-              {ISTIRAK_METNI && <p className="text-[10.5px] text-metin/60">{ISTIRAK_METNI}</p>}
+              {belgeMarkaNotu(sirket) && <p className="text-[10.5px] text-metin/60">{belgeMarkaNotu(sirket)}</p>}
             </div>
           </div>
           <div className="text-right text-[11px] text-metin/70 whitespace-nowrap">

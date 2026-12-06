@@ -518,6 +518,7 @@ export async function satinalmaOnayEsigiKaydet(fd: FormData): Promise<SasSonuc> 
     where: { id: "default" },
     update: { satinalmaOnayEsigi: esik },
     create: { id: "default", satinalmaOnayEsigi: esik },
+    select: { id: true },
   });
   revalidatePath("/panel/satinalma/siparisler");
   return { tamam: esik == null ? "Eşik kaldırıldı: satış müdürünün açtıkları dışındaki siparişler onay bekler." : "Onay eşiği kaydedildi." };

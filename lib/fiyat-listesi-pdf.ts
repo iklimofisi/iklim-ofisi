@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import { LIBERATION_SANS_NORMAL, LIBERATION_SANS_KALIN } from "@/lib/pdf-fontlari";
 import { PDF_LOGO_JPEG_BASE64, PDF_LOGO_ORAN } from "@/lib/pdf-logo";
-import { ISTIRAK_METNI } from "@/lib/kurumsal";
+import { belgeMarkaNotu, type KurumsalAlanlar } from "@/lib/kurumsal";
 import { iskontoluFiyat, fiyatBilgiCumlesi, paraSembolu, ikiFiyatli, sutunIskontolari, iskontoUygula, notlariSuz, FIYAT_SORUNUZ } from "@/lib/fiyat-listesi";
 
 // -----------------------------------------------------------------------------
@@ -122,7 +122,7 @@ export function fiyatListesiPdfOlustur(
   liste: PdfListe,
   kalemler: PdfKalem[],
   gorseller: Map<string, PdfGorsel>,
-  sirket: { unvan?: string | null; slogan?: string | null; adres?: string | null; email?: string | null; telefon?: string | null; web?: string | null }
+  sirket: { unvan?: string | null; slogan?: string | null; adres?: string | null; email?: string | null; telefon?: string | null; web?: string | null } & KurumsalAlanlar
 ): Buffer {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   doc.addFileToVFS("LiberationSans-Regular.ttf", LIBERATION_SANS_NORMAL);
@@ -270,9 +270,10 @@ export function fiyatListesiPdfOlustur(
   yazi(12.5, true, METIN);
   doc.text(unvan, bx, sy);
   sy += 4.3;
-  if (ISTIRAK_METNI) {
+  const markaNotu = belgeMarkaNotu(sirket);
+  if (markaNotu) {
     yazi(7, false, METIN_60);
-    const ist: string[] = doc.splitTextToSize(ISTIRAK_METNI, 105);
+    const ist: string[] = doc.splitTextToSize(metin(markaNotu), 105);
     doc.text(ist, bx, sy);
     sy += 3.4 * ist.length + 0.4;
   }

@@ -113,6 +113,7 @@ const ISLEM_ADI: Record<string, string> = {
   stokGirisiEkle: "Stok girişi yaptı",
   urunStokVeMaliyetGuncelle: "Ürün stok/maliyet güncelledi",
   sirketAyarlariGuncelle: "Şirket bilgilerini güncelledi",
+  kurumsalSiteGuncelle: "Kurumsal site ayarlarını güncelledi",
   sablonEkle: "Teklif şablonu ekledi",
   sablonGuncelle: "Teklif şablonu güncelledi",
   sablonSil: "Teklif şablonu sildi",
