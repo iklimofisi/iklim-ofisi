@@ -1,8 +1,10 @@
 "use server";
 
 // -----------------------------------------------------------------------------
-// FİYAT LİSTESİNE TEDARİKÇİ ALIŞ LİSTESİ (PDF) YÜKLEME — ör. Niva bayi alış listesi
-// PDF'teki her ürün kodunun alış fiyatı listeye kaydedilir (yalnız panelde görünür).
+// FİYAT LİSTESİNE TEDARİKÇİ ALIŞ LİSTESİ KAYDETME — ör. Niva bayi alış listesi
+// PDF tarayıcıda okunur (components/AlisListesiYukle.tsx; büyük PDF'ler sunucuya gönderilemediği
+// için dosyanın kendisi gönderilmez), buraya yalnız okunan satırlar gelir: ürün kodu, liste, alış.
+// Her ürün kodunun alış fiyatı listeye kaydedilir (yalnız panelde görünür).
 // İsteğe bağlı: liste fiyatları PDF'teki liste fiyatıyla güncellenir; "kâr %" yazıldıysa
 // satış fiyatı = alış + kâr olarak yeniden hesaplanır. Ürün silinmez, eklenmez;
 // yalnız kodu eşleşen satırların fiyatları değişir.
@@ -14,33 +16,31 @@ import { islemZorunlu } from "@/lib/oturum";
 import { islemKaydet } from "@/lib/islem-kaydi";
 import { islemBolumu, maliyetGorur } from "@/lib/roller";
 import { karOku } from "@/lib/fiyat-listesi";
-import { alisListesiAyikla, type AlisPdfSayfa } from "@/lib/alis-listesi-ayikla";
-import { kodSadele, kardanSatis, type AlisListesiKaydi } from "@/lib/fiyat-alis";
+import { kodSadele, kardanSatis, type AlisListesiKaydi, type AlisListesiKalemi } from "@/lib/fiyat-alis";
 
-const EN_BUYUK = 10 * 1024 * 1024;
+const EN_FAZLA_SATIR = 3000;
 
-// PDF → sayfa metin parçaları (konumlarıyla; y sayfanın üstünden)
-async function pdfSayfalari(pdf: Buffer): Promise<AlisPdfSayfa[]> {
-  // Paketin iç modülü doğrudan alınır (giriş dosyası paketlenince deneme moduna girebiliyor; bkz. tcl-teklif-actions)
-  // @ts-ignore -- iç modülün ayrı tip tanımı yok; tipi aşağıda ana paketten verilir
-  const ic = await import("pdf-parse/lib/pdf-parse.js");
-  const pdfParse = ((ic as { default?: unknown }).default ?? ic) as typeof import("pdf-parse");
-  const sayfalar: AlisPdfSayfa[] = [];
-  type Parca = { str: string; transform: number[] };
-  type Sayfa = {
-    getViewport: (olcek: number) => { width: number; height: number };
-    getTextContent: (o: object) => Promise<{ items: Parca[] }>;
-  };
-  const sayfaIsle = async (sayfa: Sayfa) => {
-    const vp = sayfa.getViewport(1);
-    const icerik = await sayfa.getTextContent({ normalizeWhitespace: true });
-    sayfalar.push({
-      items: icerik.items.map((i) => ({ s: i.str, x: Math.round(i.transform[4]), y: Math.round(vp.height - i.transform[5]) })),
-    });
-    return "";
-  };
-  await pdfParse(pdf, { pagerender: sayfaIsle as unknown as (sayfa: unknown) => string });
-  return sayfalar;
+// Tarayıcıdan gelen satırlar: [{ kod, liste, alis }] — geçersiz satırlar atılır
+function satirlariOku(ham: FormDataEntryValue | null): AlisListesiKalemi[] {
+  if (typeof ham !== "string" || ham.length > 500_000) return [];
+  let v: unknown;
+  try {
+    v = JSON.parse(ham);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(v)) return [];
+  const sonuc = new Map<string, AlisListesiKalemi>();
+  for (const s of v.slice(0, EN_FAZLA_SATIR)) {
+    if (!s || typeof s !== "object") continue;
+    const r = s as { kod?: unknown; liste?: unknown; alis?: unknown };
+    const kod = typeof r.kod === "string" ? kodSadele(r.kod).slice(0, 60) : "";
+    const alis = typeof r.alis === "number" && Number.isFinite(r.alis) && r.alis > 0 && r.alis < 1e9 ? Math.round(r.alis * 100) / 100 : 0;
+    const liste = typeof r.liste === "number" && Number.isFinite(r.liste) && r.liste > 0 && r.liste < 1e9 ? Math.round(r.liste * 100) / 100 : null;
+    if (!kod || !alis) continue;
+    if (!sonuc.has(kod)) sonuc.set(kod, { kod, liste, alis });
+  }
+  return Array.from(sonuc.values());
 }
 
 export async function fiyatListesiAlisYukle(formData: FormData) {
@@ -64,27 +64,16 @@ export async function fiyatListesiAlisYukle(formData: FormData) {
   if (!liste) redirect("/panel/fiyat-listeleri");
   if (liste.kaynak) redirect(`${geri}?mesaj=fiyat-listesi-otomatik`);
 
-  const dosya = formData.get("pdf");
-  if (!dosya || typeof dosya === "string" || dosya.size === 0) redirect(`${geri}?mesaj=alis-listesi-dosya-yok`);
-  if (dosya.size > EN_BUYUK) redirect(`${geri}?mesaj=alis-listesi-buyuk`);
-  const dosyaAdi = String((dosya as File).name ?? "").slice(0, 200);
-
-  let satirlar: ReturnType<typeof alisListesiAyikla> = [];
-  try {
-    const pdf = Buffer.from(await dosya.arrayBuffer());
-    if (pdf.subarray(0, 5).toString("latin1") === "%PDF-") satirlar = alisListesiAyikla(await pdfSayfalari(pdf));
-  } catch (e) {
-    console.warn("[alis-listesi] PDF okunamadı:", e instanceof Error ? e.message : e);
-    satirlar = [];
-  }
+  const satirlar = satirlariOku(formData.get("satirlar"));
   if (!satirlar.length) redirect(`${geri}?mesaj=alis-listesi-okunamadi`);
+  const dosyaAdi = String(formData.get("dosya") ?? "").slice(0, 200);
 
   const listeGuncelle = formData.get("listeGuncelle") === "on";
   // Satış = alış + kâr: yalnız iki fiyatlı listede ve alış iskontosu (listeden) kullanılmıyorsa
   const karKullanilir = !!liste.fiyat2Baslik && liste.alisIskontoYuzde === null;
   const kar = karKullanilir ? karOku(formData.get("satisKarYuzde")) : null;
 
-  const pdfKod = new Map(satirlar.map((s) => [kodSadele(s.kod), s]));
+  const pdfKod = new Map(satirlar.map((s) => [s.kod, s]));
   const listeKodlari = new Set<string>(liste.kalemler.map((k) => kodSadele(k.kod)).filter((k) => k.length > 0));
   const guncellemeler: { id: string; veri: { fiyat?: number; fiyat2?: number } }[] = [];
   const eslesenKodlar = new Set<string>();
@@ -104,9 +93,9 @@ export async function fiyatListesiAlisYukle(formData: FormData) {
   const kayit: AlisListesiKaydi = {
     dosya: dosyaAdi,
     tarih: new Date().toISOString(),
-    kalemler: satirlar.map((s) => ({ kod: kodSadele(s.kod), liste: s.liste, alis: s.alis })),
+    kalemler: satirlar,
     eslesen: eslesenKodlar.size,
-    listedeYok: satirlar.map((s) => kodSadele(s.kod)).filter((k) => !listeKodlari.has(k)),
+    listedeYok: satirlar.map((s) => s.kod).filter((k) => !listeKodlari.has(k)),
     pdfteYok: Array.from(listeKodlari).filter((k) => !pdfKod.has(k)),
     listeGuncellendi: listeGuncelle,
   };

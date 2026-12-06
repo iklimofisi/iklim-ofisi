@@ -9,7 +9,7 @@ import { BARAN_KAYNAK, VIESSMANN_KAYNAK, toptanKaynakMi, toptanDurumOku, toptanN
 import { kaynakDurumOku, KAYA_ZAM_YUZDE } from "@/lib/kaya-fiyat";
 import { HAZIR_LISTELER, hazirAlisFiyatlari } from "@/lib/hazir-listeler";
 import { hazirListeTamamla, hazirListeFiyatGeriYukle } from "@/lib/actions";
-import { fiyatListesiAlisYukle } from "@/lib/alis-listesi-actions";
+import AlisListesiYukle from "@/components/AlisListesiYukle";
 import { alisHaritasi, alisListesiOku, haritadanAlis, zamliAlis } from "@/lib/fiyat-alis";
 import OnayliGonderButonu from "@/components/OnayliGonderButonu";
 import FiyatListesiSecim from "@/components/FiyatListesiSecim";
@@ -348,38 +348,15 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
         )}
       </summary>
       <div className="px-4 pb-4 space-y-3">
-        <form action={fiyatListesiAlisYukle} className="space-y-3">
-          <input type="hidden" name="listeId" value={liste.id} />
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label className="block text-xs font-medium text-metin/60 mb-1">Alış listesi PDF&apos;i (ör. Niva bayi alış listesi)</label>
-              <input type="file" name="pdf" accept="application/pdf,.pdf" required className="text-sm" />
-            </div>
-            {karKullanilir && (
-              <div className="w-56">
-                <label className="block text-xs font-medium text-metin/60 mb-1">Kârım % (satış = alış + kâr)</label>
-                <input
-                  name="satisKarYuzde"
-                  inputMode="decimal"
-                  defaultValue={liste.satisKarYuzde !== null ? String(liste.satisKarYuzde).replace(".", ",") : ""}
-                  placeholder="örn. 15 — boş: satış değişmez"
-                  className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
-                />
-              </div>
-            )}
-          </div>
-          <label className="flex items-start gap-2 text-xs text-metin/70">
-            <input type="checkbox" name="listeGuncelle" defaultChecked className="mt-0.5" />
-            <span>{(liste.fiyatBaslik || "Liste fiyatı").trim()} sütununu da PDF&apos;teki liste fiyatlarıyla güncelle</span>
-          </label>
-          <KaydetButonu basari={null} bekleme="Okunuyor…">
-            Alış listesini yükle
-          </KaydetButonu>
-          <p className="text-[11px] text-metin/50">
-            Ürünler ürün koduna göre eşleşir; ürün eklenmez, silinmez. Alış fiyatları yalnız panelde görünür, PDF&apos;e ve müşteri linkine girmez.
-            {karKullanilir && " Kârı sonradan listeyi düzenle bölümündeki “Satış = alış + kârım %” kutusundan anında değiştirebilirsiniz."}
-          </p>
-        </form>
+        <AlisListesiYukle
+          listeId={liste.id}
+          paraBirimi={liste.paraBirimi}
+          fiyatBaslik={(liste.fiyatBaslik || "Liste fiyatı").trim()}
+          satisBaslik={(liste.fiyat2Baslik || "Satış").trim()}
+          karKullanilir={karKullanilir}
+          varsayilanKar={liste.satisKarYuzde}
+          listeKodlari={liste.kalemler.map((k) => k.kod ?? "").filter(Boolean)}
+        />
         {yuklenenAlis && (yuklenenAlis.listedeYok.length > 0 || yuklenenAlis.pdfteYok.length > 0) && (
           <div className="text-xs text-metin/70 space-y-1 border-t border-hat pt-3">
             {yuklenenAlis.listedeYok.length > 0 && (
