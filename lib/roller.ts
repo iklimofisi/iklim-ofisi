@@ -157,7 +157,7 @@ export const ISLEM_BOLUMU: Record<string, Bolum> = {
   // fiyat listeleri
   fiyatListesiOlustur: "fiyat", fiyatListesiKaydet: "fiyat", fiyatListesiKopyala: "fiyat", fiyatListesiSecimdenKopyala: "fiyat",
   fiyatListesiSil: "fiyat", fiyatListesiAyarKaydet: "fiyat", kayaFiyatListesiGuncelle: "fiyat",
-  hazirListeEkle: "fiyat", hazirListeTamamla: "fiyat", hazirListeFiyatGeriYukle: "fiyat",
+  hazirListeEkle: "fiyat", hazirListeTamamla: "fiyat", hazirListeFiyatGeriYukle: "fiyat", fiyatListesiAlisYukle: "fiyat",
   // finans
   cariHareketEkle: "finans", cariHareketIptal: "finans", cariHareketSil: "finans",
   tedarikciHareketEkle: "finans", tedarikciHareketIptal: "finans", tedarikciHareketSil: "finans",

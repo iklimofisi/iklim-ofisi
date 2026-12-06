@@ -26,6 +26,7 @@ import { gecerliRedNedeni } from "@/lib/teklif-durum";
 import { flKalemleriOku, metinAl, duzenGecerli, iskontoKapsamGecerli, FIYAT_SUTUN_KALIPLARI, iskontoUygula, yuzdeOku, yuvarlamaGecerli, kartFiyati, karOku } from "@/lib/fiyat-listesi";
 import { birimNormal } from "@/lib/birimler";
 import { listeNotlari } from "@/lib/toptan-fiyat";
+import { alisHaritasi, alisListesiOku, haritadanAlis, kardanSatis, zamliAlis } from "@/lib/fiyat-alis";
 import { MUSTERISIZ_ID, musterisizMi, musterisizGoster } from "@/lib/musterisiz";
 import { musterisizKaydiHazirla } from "@/lib/musterisiz-sunucu";
 import { siparisDondurmaVerisi } from "@/lib/siparis-tutari";
@@ -2475,7 +2476,7 @@ export async function fiyatListesiKaydet(formData: FormData) {
   if (!baslik) redirect(`/panel/fiyat-listeleri/${id}?mesaj=fiyat-listesi-eksik`);
 
   // Otomatik güncellenen liste (ör. Kaya) elle düzenlenmez: bir sonraki güncellemede üzerine yazılırdı
-  const mevcutListe = await prisma.fiyatListesi.findUnique({ where: { id }, select: { kaynak: true } });
+  const mevcutListe = await prisma.fiyatListesi.findUnique({ where: { id }, select: { kaynak: true, baslik: true, alisListesi: true } });
   if (!mevcutListe) return;
   if (mevcutListe.kaynak) redirect(`/panel/fiyat-listeleri/${id}?mesaj=fiyat-listesi-otomatik`);
 
@@ -2501,6 +2502,20 @@ export async function fiyatListesiKaydet(formData: FormData) {
   const alisZamSayi = alisZamHam ? Number(alisZamHam) : null;
   const alisZamYuzde =
     alisZamSayi !== null && Number.isFinite(alisZamSayi) && alisZamSayi > -90 && alisZamSayi <= 500 && alisZamSayi !== 0 ? alisZamSayi : null;
+  // Satış = alış + kâr % (iki fiyatlı listede; alış ürün koduna göre yüklenen alış listesinden ya da hazır listeden).
+  // Alış iskontosu (listeden) girilmişse kullanılmaz. Alan formda yoksa mevcut değer korunur.
+  const satisKarYuzde = fiyat2Baslik && alisIskontoYuzde === null ? karOku(formData.get("satisKarYuzde")) : null;
+  let alisHarita: Record<string, number> | null = null;
+  if (satisKarYuzde !== null) {
+    const { HAZIR_LISTELER, hazirAlisFiyatlari } = await import("@/lib/hazir-listeler");
+    const hazirKayit = HAZIR_LISTELER.find((h) => h.baslik === mevcutListe.baslik) ?? null;
+    alisHarita = alisHaritasi(alisListesiOku(mevcutListe.alisListesi), hazirAlisFiyatlari(hazirKayit));
+  }
+  const karliSatis = (kod: string | null) => {
+    if (satisKarYuzde === null) return null;
+    const a = haritadanAlis(alisHarita, kod);
+    return a ? kardanSatis(zamliAlis(a, alisZamYuzde), satisKarYuzde, paraBirimi) : null;
+  };
   // Liste iskontosu uygulanan fiyatların yuvarlanması (yalnız PDF; 0 = yok → boş kaydedilir)
   const yuvarlamaAdim = yuvarlamaGecerli(formData.get("yuvarlamaAdim")) || null;
   const paraBirimi = paraBirimiDogrula(formData.get("paraBirimi"));
@@ -2515,6 +2530,7 @@ export async function fiyatListesiKaydet(formData: FormData) {
         kdvDahil: formData.get("kdvDahil") === "evet",
         alisIskontoYuzde,
         ...(formData.has("alisZamYuzde") ? { alisZamYuzde } : {}),
+        ...(formData.has("satisKarYuzde") ? { satisKarYuzde } : {}),
         satisIskontoYuzde,
         kartKarYuzde,
         yuvarlamaAdim,
@@ -2542,7 +2558,9 @@ export async function fiyatListesiKaydet(formData: FormData) {
         aciklama: k.aciklama,
         birim: k.birim,
         fiyat: k.fiyat,
-        fiyat2: !fiyat2Baslik ? null : satisIskontoYuzde !== null ? (k.fiyat > 0 ? iskontoUygula(k.fiyat, satisIskontoYuzde, paraBirimi) : null) : k.fiyat2,
+        fiyat2: !fiyat2Baslik
+          ? null
+          : karliSatis(k.kod) ?? (satisIskontoYuzde !== null ? (k.fiyat > 0 ? iskontoUygula(k.fiyat, satisIskontoYuzde, paraBirimi) : null) : k.fiyat2),
         fiyat3: !fiyat3Baslik
           ? null
           : kartKarYuzde !== null && alisIskontoYuzde !== null

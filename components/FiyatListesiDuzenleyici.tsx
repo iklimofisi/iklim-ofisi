@@ -7,6 +7,7 @@ import { fotografYukle } from "@/lib/gorsel-yukle";
 import { bildirimGoster } from "@/lib/bildirim";
 import { DUZENLER, FIYAT_SUTUN_KALIPLARI, iskontoluFiyat, flParaYaz, sutunIskontolari, iskontoKapsamGecerli, iskontoUygula, yuzdeOku, YUVARLAMALAR, yuvarlamaGecerli, kartFiyati, karOku } from "@/lib/fiyat-listesi";
 import { tutarOku } from "@/lib/toplam-dagit";
+import { haritadanAlis, kardanSatis, zamliAlis } from "@/lib/fiyat-alis";
 
 // -----------------------------------------------------------------------------
 // FİYAT LİSTESİ DÜZENLEYİCİ
@@ -65,6 +66,7 @@ type Ayarlar = {
   iskontoKapsam: string; // HEPSI | FIYAT1 | FIYAT2 (iki fiyatlı listede iskontonun uygulandığı sütun)
   alisIskontoYuzde: number | null; // liste fiyatından alış iskontosu (yalnız panelde)
   alisZamYuzde?: number | null; // hazır listedeki bayi alışına zam % (ör. Niva +30; yalnız panelde)
+  satisKarYuzde?: number | null; // doluysa (iki fiyatlı listede) satış = ürünün alışı + bu kâr (otomatik)
   satisIskontoYuzde: number | null; // doluysa 2. fiyat = 1. fiyat − bu iskonto (otomatik)
   kartKarYuzde?: number | null; // doluysa 3. fiyat (ör. kredi kartı) = alış + bu kâr (otomatik)
   yuvarlamaAdim: number | null; // liste iskontosu uygulanan fiyatların (PDF) yuvarlanacağı adım (boş/0 = yok)
@@ -152,9 +154,20 @@ export default function FiyatListesiDuzenleyici({
   const alisZamHatali = !!alisZamMetni.trim() && !(Number.isFinite(alisZamSayi) && alisZamSayi > -90 && alisZamSayi <= 500);
   const alisZamY = !alisZamHatali && alisZamSayi !== 0 ? alisZamSayi : null;
   const hazirAlis = (kod: string) => {
-    const h = kodAlislari ? kodAlislari[kod.trim()] : undefined;
-    if (!h || alisZamY === null) return h;
-    return Math.round(h * (1 + alisZamY / 100) * 100) / 100;
+    const h = haritadanAlis(kodAlislari, kod);
+    return h ? zamliAlis(h, alisZamY) : undefined;
+  };
+  // Satış = alış + kâr % (iki fiyatlı listede, ürün koduna göre alışı olan satırlarda; alış iskontosu girilmemişse)
+  const [satisKarMetni, setSatisKarMetni] = useState(
+    ayarlar.satisKarYuzde === null || ayarlar.satisKarYuzde === undefined ? "" : String(ayarlar.satisKarYuzde).replace(".", ",")
+  );
+  const satisKarAcik = ikiFiyat && !!kodAlislari && alisY === null;
+  const satisKarY = satisKarAcik ? karOku(satisKarMetni) : null;
+  const satisKarHatali = satisKarAcik && satisKarMetni.trim() !== "" && satisKarY === null;
+  const karliSatis = (kod: string) => {
+    if (satisKarY === null) return null;
+    const a = hazirAlis(kod);
+    return a ? kardanSatis(a, satisKarY, paraBirimi) : null;
   };
   const satisHatali = ikiFiyat && satisIsk.trim() !== "" && satisY === null;
   // Kredi kartı kârı (3. sütun): yazılırsa kart fiyatı = alış (liste − alış iskontosu) + bu kâr; boşsa kart fiyatı elle / listeden
@@ -188,7 +201,9 @@ export default function FiyatListesiDuzenleyici({
     const f = sayiOku(r.fiyat3);
     return satisOto && f > 0 ? iskontoUygula(f, satisY as number, paraBirimi) : 0;
   };
-  const ikinciFiyat = (r: { fiyat: string; fiyat2: string }) => {
+  const ikinciFiyat = (r: { fiyat: string; fiyat2: string; kod: string }) => {
+    const k = karliSatis(r.kod);
+    if (k !== null) return k;
     if (!satisOto) return sayiOku(r.fiyat2);
     const f = sayiOku(r.fiyat);
     return f > 0 ? iskontoUygula(f, satisY as number, paraBirimi) : 0;
@@ -221,7 +236,7 @@ export default function FiyatListesiDuzenleyici({
       return;
     }
     setDegisti(true);
-  }, [satirlar, paraBirimi, iskonto, fiyat2Baslik, fiyatBaslik, fiyat3Baslik, iskontoKapsam, alisIsk, satisIsk, yuvarlamaAdim]);
+  }, [satirlar, paraBirimi, iskonto, fiyat2Baslik, fiyatBaslik, fiyat3Baslik, iskontoKapsam, alisIsk, satisIsk, yuvarlamaAdim, satisKarMetni, alisZamMetni]);
 
   // Kaydedilmemiş değişiklik varken sayfadan çıkmadan önce uyar
   useEffect(() => {
@@ -561,6 +576,20 @@ export default function FiyatListesiDuzenleyici({
                 />
               </div>
             )}
+            {satisKarAcik && (
+              <div className="w-52">
+                <label className={etiket}>Satış = alış + kârım %</label>
+                <input
+                  name="satisKarYuzde"
+                  inputMode="decimal"
+                  value={satisKarMetni}
+                  onChange={(e) => setSatisKarMetni(e.target.value)}
+                  placeholder="örn. 15 — boş: satış elle"
+                  title={`Yazdığınız anda alışı olan her ürünün ${fb2} fiyatı alış + bu kâr olarak hesaplanır. Kaydedince listeye ve müşteri linkine geçer.`}
+                  className={`${kutu} ${satisKarHatali ? "border-sicak" : ""}`}
+                />
+              </div>
+            )}
             {kodAlislari && (
               <div className="w-52">
                 <label className={etiket}>Alış fiyatıma zam % (bayi)</label>
@@ -606,6 +635,13 @@ export default function FiyatListesiDuzenleyici({
             {kodAlislari && alisZamY !== null && (
               <span> Bayi alış fiyatlarına %{alisZamY.toLocaleString("tr-TR")} {alisZamY > 0 ? "zam" : "indirim"} uygulanıyor; her ürünün altındaki alış ve kâr buna göre.</span>
             )}
+            {satisKarY !== null && (
+              <span>
+                {" "}
+                {fb2} fiyatı = alış + %{satisKarY.toLocaleString("tr-TR")} kâr; alışı olan ürünlerde otomatik hesaplanır (alışı olmayan ürünlerde elle). Kutuyu boşaltırsanız {fb2} fiyatları yeniden elle girilir.
+              </span>
+            )}
+            {satisKarHatali && <span className="text-sicak-dim font-medium"> Kâr 0 ile 1000 arasında bir sayı olmalı (ör. 15).</span>}
             {alisZamHatali && <span className="text-sicak-dim font-medium"> Alış zammı −90 ile 500 arasında bir sayı olmalı (ör. 30).</span>}
             {(alisHatali || satisHatali) && <span className="text-sicak-dim font-medium"> İskonto 0 ile 100 arasında bir sayı olmalı.</span>}
             {ikiFiyat && !alisHatali && !satisHatali && karHatali && (
@@ -911,13 +947,19 @@ export default function FiyatListesiDuzenleyici({
                     <div className="relative sm:col-start-4">
                       <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-metin/45 max-w-[45%] truncate">{fb2}</span>
                       <input
-                        value={satisOto ? (ikinciFiyat(r) > 0 ? fiyatMetni(ikinciFiyat(r)) : "") : r.fiyat2}
+                        value={satisOto || karliSatis(r.kod) !== null ? (ikinciFiyat(r) > 0 ? fiyatMetni(ikinciFiyat(r)) : "") : r.fiyat2}
                         onChange={(e) => guncelle(r.key, { fiyat2: e.target.value })}
-                        readOnly={satisOto}
-                        title={satisOto ? `${fb1} − %${(satisY as number).toLocaleString("tr-TR")} (otomatik)` : undefined}
+                        readOnly={satisOto || karliSatis(r.kod) !== null}
+                        title={
+                          karliSatis(r.kod) !== null
+                            ? `Alış + %${(satisKarY as number).toLocaleString("tr-TR")} kâr (otomatik)`
+                            : satisOto
+                              ? `${fb1} − %${(satisY as number).toLocaleString("tr-TR")} (otomatik)`
+                              : undefined
+                        }
                         inputMode="decimal"
                         aria-label={fb2}
-                        className={`${kutu} text-right font-mono ${satisOto ? "bg-zemin text-metin/70" : ""}`}
+                        className={`${kutu} text-right font-mono ${satisOto || karliSatis(r.kod) !== null ? "bg-zemin text-metin/70" : ""}`}
                       />
                     </div>
                   )}

@@ -9,6 +9,8 @@ import { BARAN_KAYNAK, VIESSMANN_KAYNAK, toptanKaynakMi, toptanDurumOku, toptanN
 import { kaynakDurumOku, KAYA_ZAM_YUZDE } from "@/lib/kaya-fiyat";
 import { HAZIR_LISTELER, hazirAlisFiyatlari } from "@/lib/hazir-listeler";
 import { hazirListeTamamla, hazirListeFiyatGeriYukle } from "@/lib/actions";
+import { fiyatListesiAlisYukle } from "@/lib/alis-listesi-actions";
+import { alisHaritasi, alisListesiOku, haritadanAlis, zamliAlis } from "@/lib/fiyat-alis";
 import OnayliGonderButonu from "@/components/OnayliGonderButonu";
 import FiyatListesiSecim from "@/components/FiyatListesiSecim";
 import KaydetButonu from "@/components/KaydetButonu";
@@ -228,20 +230,22 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
   const hazir = HAZIR_LISTELER.find((h) => h.baslik === liste.baslik) ?? null;
   // Liste içi arama: fiyat sütunları listenin kendi başlıklarıyla; alış iskontosu girildiyse alış fiyatı da
   const alisY = liste.alisIskontoYuzde !== null && liste.alisIskontoYuzde > 0 ? Math.min(100, liste.alisIskontoYuzde) : null;
-  // Hazır listelerde ürün koduna göre bayi / taşeron alış fiyatı (Niva, Montaj)
-  const hazirAlislarHam = hazirAlisFiyatlari(hazir);
-  // Bayi alışına sonradan gelen zam (Panel → listeyi düzenle → "Alış fiyatıma zam %"; ör. Niva +30)
+  // Ürün koduna göre bayi / taşeron alış fiyatı: panelden yüklenen tedarikçi alış listesi (PDF) varsa o,
+  // yoksa hazır listedeki alış (Niva, Montaj)
+  const yuklenenAlis = alisListesiOku(liste.alisListesi);
+  const hazirAlislarHam = alisHaritasi(yuklenenAlis, hazirAlisFiyatlari(hazir));
+  // Alışa elle zam (Panel → listeyi düzenle → "Alış fiyatıma zam %")
   const alisZam = liste.alisZamYuzde !== null && liste.alisZamYuzde !== 0 ? liste.alisZamYuzde : null;
   const hazirAlislar =
     hazirAlislarHam && alisZam !== null
-      ? Object.fromEntries(Object.entries(hazirAlislarHam).map(([kod, a]) => [kod, Math.round(a * (1 + alisZam / 100) * 100) / 100]))
+      ? Object.fromEntries(Object.entries(hazirAlislarHam).map(([kod, a]) => [kod, zamliAlis(a, alisZam)]))
       : hazirAlislarHam;
   // ALIŞ FİYATI (tek kural; düzenleyicideki ile aynı):
   // * Tek fiyatlı listede hazır alışı olan ürün (Montaj): alış = hazır alış − alış iskontosu (ör. 70 $ − %5 = 66,50 $)
   // * Alış iskontosu girilmişse: alış = liste fiyatı − alış iskontosu (tedarikçi liste fiyatı olan listeler)
   // * İki fiyatlı hazır listede iskonto yoksa (Niva): alış = hazır alış
   const alisBul = (k: { kod: string | null; fiyat: number }): { deger: number; ad: string } | null => {
-    const h = hazirAlislar && k.kod ? hazirAlislar[k.kod.trim()] : undefined;
+    const h = haritadanAlis(hazirAlislar, k.kod);
     if (!liste.fiyat2Baslik && h)
       return alisY !== null
         ? { deger: Math.round(h * (1 - alisY / 100) * 100) / 100, ad: `Alış (−%${alisY.toLocaleString("tr-TR")})` }
@@ -313,15 +317,89 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           </table>
           <p className="text-[11px] text-metin/45 mt-2">
             {!liste.fiyat2Baslik && hazirAlislar
-              ? `Alış, hazır listedeki taşeron / bayi fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}${alisY !== null ? `; üzerine %${alisY.toLocaleString("tr-TR")} alış iskontonuz düşüldü` : ""}. Satış fiyatını değiştirseniz de alış aynı kalır.`
+              ? `Alış, ${yuklenenAlis ? "yüklenen alış listesindeki / " : ""}hazır listedeki taşeron / bayi fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}${alisY !== null ? `; üzerine %${alisY.toLocaleString("tr-TR")} alış iskontonuz düşüldü` : ""}. Satış fiyatını değiştirseniz de alış aynı kalır.`
               : alisY !== null
                 ? `Alış = liste fiyatı − %${alisY.toLocaleString("tr-TR")} alış iskontosu.`
-                : `Alış, hazır listedeki tedarikçi / taşeron fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}; satış fiyatını değiştirseniz de alış aynı kalır. Alış zamı listeyi düzenle bölümünden girilir.`}{" "}
+                : `Alış, ${yuklenenAlis ? `yüklenen alış listesindeki (${yuklenenAlis.dosya || "PDF"}) ` : "hazır listedeki "}tedarikçi / taşeron fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}; satış fiyatını değiştirseniz de alış aynı kalır. Alış zamı listeyi düzenle bölümünden girilir.`}{" "}
             Kâr, alışa göre yüzdedir.
           </p>
         </div>
       </details>
     ) : null;
+
+  // TEDARİKÇİ ALIŞ LİSTESİ YÜKLEME (yalnız panel, maliyet görebilenler): PDF'teki ürün kodlarının alış fiyatları
+  // listeye kaydedilir; istenirse liste fiyatları güncellenir ve satış = alış + kâr hesaplanır
+  const karKullanilir = !!liste.fiyat2Baslik && alisY === null;
+  const tarihYaz = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? ""
+      : new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
+  };
+  const alisYukleKutusu = (
+    <details open={!yuklenenAlis} className="mb-6 bg-white border border-hat rounded-lg print:hidden">
+      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-metin">
+        📄 Tedarikçi alış listesi (PDF) yükle
+        {yuklenenAlis && (
+          <span className="font-normal text-metin/60">
+            {" "}
+            · son: {yuklenenAlis.dosya || "PDF"} · {tarihYaz(yuklenenAlis.tarih)} · {yuklenenAlis.eslesen} ürün eşleşti
+          </span>
+        )}
+      </summary>
+      <div className="px-4 pb-4 space-y-3">
+        <form action={fiyatListesiAlisYukle} className="space-y-3">
+          <input type="hidden" name="listeId" value={liste.id} />
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="block text-xs font-medium text-metin/60 mb-1">Alış listesi PDF&apos;i (ör. Niva bayi alış listesi)</label>
+              <input type="file" name="pdf" accept="application/pdf,.pdf" required className="text-sm" />
+            </div>
+            {karKullanilir && (
+              <div className="w-56">
+                <label className="block text-xs font-medium text-metin/60 mb-1">Kârım % (satış = alış + kâr)</label>
+                <input
+                  name="satisKarYuzde"
+                  inputMode="decimal"
+                  defaultValue={liste.satisKarYuzde !== null ? String(liste.satisKarYuzde).replace(".", ",") : ""}
+                  placeholder="örn. 15 — boş: satış değişmez"
+                  className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
+                />
+              </div>
+            )}
+          </div>
+          <label className="flex items-start gap-2 text-xs text-metin/70">
+            <input type="checkbox" name="listeGuncelle" defaultChecked className="mt-0.5" />
+            <span>{(liste.fiyatBaslik || "Liste fiyatı").trim()} sütununu da PDF&apos;teki liste fiyatlarıyla güncelle</span>
+          </label>
+          <KaydetButonu basari={null} bekleme="Okunuyor…">
+            Alış listesini yükle
+          </KaydetButonu>
+          <p className="text-[11px] text-metin/50">
+            Ürünler ürün koduna göre eşleşir; ürün eklenmez, silinmez. Alış fiyatları yalnız panelde görünür, PDF&apos;e ve müşteri linkine girmez.
+            {karKullanilir && " Kârı sonradan listeyi düzenle bölümündeki “Satış = alış + kârım %” kutusundan anında değiştirebilirsiniz."}
+          </p>
+        </form>
+        {yuklenenAlis && (yuklenenAlis.listedeYok.length > 0 || yuklenenAlis.pdfteYok.length > 0) && (
+          <div className="text-xs text-metin/70 space-y-1 border-t border-hat pt-3">
+            {yuklenenAlis.listedeYok.length > 0 && (
+              <p>
+                <span className="font-semibold text-sicak-dim">PDF&apos;te var, listede yok ({yuklenenAlis.listedeYok.length}):</span>{" "}
+                <span className="font-mono">{yuklenenAlis.listedeYok.join(", ")}</span> — eklemek isterseniz aşağıdan ürün olarak ekleyip aynı kodu yazın.
+              </p>
+            )}
+            {yuklenenAlis.pdfteYok.length > 0 && (
+              <p>
+                <span className="font-semibold">Listede var, PDF&apos;te yok ({yuklenenAlis.pdfteYok.length}):</span>{" "}
+                <span className="font-mono">{yuklenenAlis.pdfteYok.join(", ")}</span>
+                {hazirAlisFiyatlari(hazir) ? " — bunların alışı hazır listeden gelir." : " — bunların alışı yok."}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </details>
+  );
 
   if (salt)
     return saltGorunum("Fiyat Listesi", aramaSatirlari, liste.iskontoYuzde > 0 ? `PDF'te %${liste.iskontoYuzde.toLocaleString("tr-TR")} iskonto uygulanır.` : "");
@@ -350,6 +428,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
         not={liste.iskontoYuzde > 0 ? `PDF'te %${liste.iskontoYuzde.toLocaleString("tr-TR")} iskonto uygulanır.` : ""}
       />
       {alisTablosu}
+      {alisGoster && !salt && alisYukleKutusu}
       {hazir && hazir.bolumler.some((b) => b.kalemler.some((k) => k.genislik)) && (
         <form action={hazirListeTamamla} className="bg-soguk-light/40 border border-soguk/30 rounded-lg px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-3">
           <input type="hidden" name="kod" value={hazir.kod} />
@@ -403,6 +482,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           iskontoKapsam: liste.iskontoKapsam,
           alisIskontoYuzde: liste.alisIskontoYuzde,
           alisZamYuzde: liste.alisZamYuzde,
+          satisKarYuzde: liste.satisKarYuzde,
           satisIskontoYuzde: liste.satisIskontoYuzde,
           kartKarYuzde: liste.kartKarYuzde,
           yuvarlamaAdim: liste.yuvarlamaAdim,

@@ -12,6 +12,7 @@ const MESAJLAR: Record<string, string> = {
   "sablon-guncellendi": "Teklif notu kaydedildi.",
   "sablon-silindi": "Teklif notu silindi.",
   "sirket-kaydedildi": "Şirket bilgileri kaydedildi.",
+  "alis-listesi-yuklendi": "Alış listesi okundu; alış fiyatları güncellendi. Sonuç, listenin üstündeki alış kutusunda yazıyor.",
   "kurumsal-kaydedildi": "Kurumsal site ayarları kaydedildi; sitede hemen görünür.",
   kaydedildi: "Kaydedildi.",
   "eposta-gonderildi": "E-posta gönderildi.",
@@ -51,6 +52,10 @@ const MESAJLAR: Record<string, string> = {
 
 // Hata bildirimleri kırmızı görünür ve daha uzun kalır
 const HATALAR: Record<string, string> = {
+  "alis-listesi-okunamadi": "Alış listesi OKUNAMADI: PDF'te ürün kodu ve fiyat satırı bulunamadı. Hiçbir fiyat değişmedi.",
+  "alis-listesi-dosya-yok": "Önce alış listesi PDF dosyasını seçin.",
+  "alis-listesi-buyuk": "Dosya çok büyük (10 MB üstü). Hiçbir fiyat değişmedi.",
+  "alis-listesi-yetki": "Alış listesini yalnız maliyet görme yetkisi olanlar yükleyebilir.",
   "kurumsal-sql-eksik": "Kaydedilemedi: önce Neon'da prisma/manuel/2026-12-06_kurumsal_site_ayarlari.sql dosyası çalıştırılmalı.",
   "eposta-hatasi": "E-posta GÖNDERİLEMEDİ. Tekrar deneyin; sürerse nedeni Ayarlar → E-posta Durumu bölümünde görünür.",
   "eposta-kur-hatasi": "E-posta GÖNDERİLMEDİ: TL karşılığı için kur yazılmadı ya da anlaşılamadı (örn. 50,75). Kuru düzeltip yeniden gönderin.",
