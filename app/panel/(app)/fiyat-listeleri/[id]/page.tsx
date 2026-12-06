@@ -229,7 +229,13 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
   // Liste içi arama: fiyat sütunları listenin kendi başlıklarıyla; alış iskontosu girildiyse alış fiyatı da
   const alisY = liste.alisIskontoYuzde !== null && liste.alisIskontoYuzde > 0 ? Math.min(100, liste.alisIskontoYuzde) : null;
   // Hazır listelerde ürün koduna göre bayi / taşeron alış fiyatı (Niva, Montaj)
-  const hazirAlislar = hazirAlisFiyatlari(hazir);
+  const hazirAlislarHam = hazirAlisFiyatlari(hazir);
+  // Bayi alışına sonradan gelen zam (Panel → listeyi düzenle → "Alış fiyatıma zam %"; ör. Niva +30)
+  const alisZam = liste.alisZamYuzde !== null && liste.alisZamYuzde !== 0 ? liste.alisZamYuzde : null;
+  const hazirAlislar =
+    hazirAlislarHam && alisZam !== null
+      ? Object.fromEntries(Object.entries(hazirAlislarHam).map(([kod, a]) => [kod, Math.round(a * (1 + alisZam / 100) * 100) / 100]))
+      : hazirAlislarHam;
   // ALIŞ FİYATI (tek kural; düzenleyicideki ile aynı):
   // * Tek fiyatlı listede hazır alışı olan ürün (Montaj): alış = hazır alış − alış iskontosu (ör. 70 $ − %5 = 66,50 $)
   // * Alış iskontosu girilmişse: alış = liste fiyatı − alış iskontosu (tedarikçi liste fiyatı olan listeler)
@@ -307,10 +313,10 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           </table>
           <p className="text-[11px] text-metin/45 mt-2">
             {!liste.fiyat2Baslik && hazirAlislar
-              ? `Alış, hazır listedeki taşeron / bayi fiyatıdır${alisY !== null ? `; üzerine %${alisY.toLocaleString("tr-TR")} alış iskontonuz düşüldü` : ""}. Satış fiyatını değiştirseniz de alış aynı kalır.`
+              ? `Alış, hazır listedeki taşeron / bayi fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}${alisY !== null ? `; üzerine %${alisY.toLocaleString("tr-TR")} alış iskontonuz düşüldü` : ""}. Satış fiyatını değiştirseniz de alış aynı kalır.`
               : alisY !== null
                 ? `Alış = liste fiyatı − %${alisY.toLocaleString("tr-TR")} alış iskontosu.`
-                : "Alış, hazır listedeki tedarikçi / taşeron fiyatıdır; satış fiyatını değiştirseniz de alış aynı kalır."}{" "}
+                : `Alış, hazır listedeki tedarikçi / taşeron fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}; satış fiyatını değiştirseniz de alış aynı kalır. Alış zamı listeyi düzenle bölümünden girilir.`}{" "}
             Kâr, alışa göre yüzdedir.
           </p>
         </div>
@@ -396,6 +402,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           iskontoYuzde: liste.iskontoYuzde,
           iskontoKapsam: liste.iskontoKapsam,
           alisIskontoYuzde: liste.alisIskontoYuzde,
+          alisZamYuzde: liste.alisZamYuzde,
           satisIskontoYuzde: liste.satisIskontoYuzde,
           kartKarYuzde: liste.kartKarYuzde,
           yuvarlamaAdim: liste.yuvarlamaAdim,
@@ -433,7 +440,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           gorselId: u.gorselId,
         }))}
         kurlar={kurlar ? { tarih: kurlar.tarih, USD: kurlar.USD, EUR: kurlar.EUR } : null}
-        kodAlislari={hazirAlislar}
+        kodAlislari={hazirAlislarHam}
       />
     </div>
   );

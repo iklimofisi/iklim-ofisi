@@ -64,6 +64,7 @@ type Ayarlar = {
   iskontoYuzde: number;
   iskontoKapsam: string; // HEPSI | FIYAT1 | FIYAT2 (iki fiyatlı listede iskontonun uygulandığı sütun)
   alisIskontoYuzde: number | null; // liste fiyatından alış iskontosu (yalnız panelde)
+  alisZamYuzde?: number | null; // hazır listedeki bayi alışına zam % (ör. Niva +30; yalnız panelde)
   satisIskontoYuzde: number | null; // doluysa 2. fiyat = 1. fiyat − bu iskonto (otomatik)
   kartKarYuzde?: number | null; // doluysa 3. fiyat (ör. kredi kartı) = alış + bu kâr (otomatik)
   yuvarlamaAdim: number | null; // liste iskontosu uygulanan fiyatların (PDF) yuvarlanacağı adım (boş/0 = yok)
@@ -143,7 +144,18 @@ export default function FiyatListesiDuzenleyici({
   // Tek fiyatlı hazır listede (Montaj) alış = hazır alış (taşeron fiyatı) − alış iskontosu (ör. 70 $ − %5 = 66,50 $).
   // Diğer listelerde alış iskontosu liste fiyatından düşülür (tedarikçi liste fiyatı).
   const hazirMod = !ikiFiyat && !!kodAlislari;
-  const hazirAlis = (kod: string) => (kodAlislari ? kodAlislari[kod.trim()] : undefined);
+  // Bayi alışına zam (ör. Niva +%30): hazır listedeki alış fiyatları bu oranla artırılır (yalnız panelde)
+  const [alisZamMetni, setAlisZamMetni] = useState(
+    ayarlar.alisZamYuzde === null || ayarlar.alisZamYuzde === undefined ? "" : String(ayarlar.alisZamYuzde).replace(".", ",")
+  );
+  const alisZamSayi = alisZamMetni.trim() ? Number(alisZamMetni.replace("%", "").replace(",", ".").trim()) : 0;
+  const alisZamHatali = !!alisZamMetni.trim() && !(Number.isFinite(alisZamSayi) && alisZamSayi > -90 && alisZamSayi <= 500);
+  const alisZamY = !alisZamHatali && alisZamSayi !== 0 ? alisZamSayi : null;
+  const hazirAlis = (kod: string) => {
+    const h = kodAlislari ? kodAlislari[kod.trim()] : undefined;
+    if (!h || alisZamY === null) return h;
+    return Math.round(h * (1 + alisZamY / 100) * 100) / 100;
+  };
   const satisHatali = ikiFiyat && satisIsk.trim() !== "" && satisY === null;
   // Kredi kartı kârı (3. sütun): yazılırsa kart fiyatı = alış (liste − alış iskontosu) + bu kâr; boşsa kart fiyatı elle / listeden
   const [kartKar, setKartKar] = useState(yuzdeMetni(ayarlar.kartKarYuzde ?? null));
@@ -549,6 +561,20 @@ export default function FiyatListesiDuzenleyici({
                 />
               </div>
             )}
+            {kodAlislari && (
+              <div className="w-52">
+                <label className={etiket}>Alış fiyatıma zam % (bayi)</label>
+                <input
+                  name="alisZamYuzde"
+                  inputMode="decimal"
+                  value={alisZamMetni}
+                  onChange={(e) => setAlisZamMetni(e.target.value)}
+                  placeholder="örn. 30 (indirim: -5)"
+                  title="Tedarikçi alış fiyatlarınızı zamladıysa buraya oranı yazın. Hazır listedeki bayi alışları bu oranla artar; liste ve satış fiyatlarınız değişmez. Yalnız panelde görünür."
+                  className={`${kutu} ${alisZamHatali ? "border-sicak" : ""}`}
+                />
+              </div>
+            )}
             {ucFiyat && (
               <div className="w-52">
                 <label className={etiket}>{fb3} kârım % (alış üzerine)</label>
@@ -577,6 +603,10 @@ export default function FiyatListesiDuzenleyici({
               (satisOto
                 ? `${fb2} satış fiyatı ${fb1} üzerinden${ucFiyat && !kartOto ? `, ${fb3} satış fiyatı kendi liste fiyatı üzerinden` : ""} %${(satisY as number).toLocaleString("tr-TR")} iskontoyla otomatik hesaplanır. PDF'te liste fiyatları gösterilmez; müşteriye yalnız ${ucFiyat ? `${fb2} ve ${fb3}` : fb2} satış fiyatları gider.`
                 : `${fb2} fiyatları elle girilir. Satış iskontosu yazarsanız hepsi ${fb1} üzerinden otomatik hesaplanır.`)}
+            {kodAlislari && alisZamY !== null && (
+              <span> Bayi alış fiyatlarına %{alisZamY.toLocaleString("tr-TR")} {alisZamY > 0 ? "zam" : "indirim"} uygulanıyor; her ürünün altındaki alış ve kâr buna göre.</span>
+            )}
+            {alisZamHatali && <span className="text-sicak-dim font-medium"> Alış zammı −90 ile 500 arasında bir sayı olmalı (ör. 30).</span>}
             {(alisHatali || satisHatali) && <span className="text-sicak-dim font-medium"> İskonto 0 ile 100 arasında bir sayı olmalı.</span>}
             {ikiFiyat && !alisHatali && !satisHatali && karHatali && (
               <span className="text-sicak-dim font-medium"> Bu kâr oranında satış fiyatı liste fiyatını geçiyor; satış iskontosu 0 ile 100 arasında olmalı.</span>
@@ -955,7 +985,7 @@ export default function FiyatListesiDuzenleyici({
                         return (
                           <span className={kar >= 0 ? "text-emerald-700" : "text-sicak-dim font-medium"}>
                             {` · alış: ${flParaYaz(alis, paraBirimi)}`}
-                            {alis !== h && ` (${flParaYaz(h, paraBirimi)} − %${(alisY as number).toLocaleString("tr-TR")})`}
+                            {hazirMod && alisY !== null && ` (${flParaYaz(h, paraBirimi)} − %${(alisY as number).toLocaleString("tr-TR")})`}
                             {satis > 0 && ` · kâr: ${flParaYaz(kar, paraBirimi)} (%${((kar / alis) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })})`}
                           </span>
                         );

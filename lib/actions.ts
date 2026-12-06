@@ -2496,6 +2496,11 @@ export async function fiyatListesiKaydet(formData: FormData) {
   const satisIskontoYuzde = fiyat2Baslik ? yuzdeOku(formData.get("satisIskontoYuzde")) : null;
   // Kredi kartı kârı: yalnız 3. sütun ve alış iskontosu varken; kart fiyatı = alış + bu kâr (fiyat3'e satış fiyatı yazılır)
   const kartKarYuzde = fiyat3Baslik && alisIskontoYuzde !== null ? karOku(formData.get("kartKarYuzde")) : null;
+  // Hazır listedeki bayi alışına zam % (Niva vb.; yalnız panelde). Alan formda yoksa mevcut değer korunur.
+  const alisZamHam = String(formData.get("alisZamYuzde") ?? "").trim().replace("%", "").replace(",", ".");
+  const alisZamSayi = alisZamHam ? Number(alisZamHam) : null;
+  const alisZamYuzde =
+    alisZamSayi !== null && Number.isFinite(alisZamSayi) && alisZamSayi > -90 && alisZamSayi <= 500 && alisZamSayi !== 0 ? alisZamSayi : null;
   // Liste iskontosu uygulanan fiyatların yuvarlanması (yalnız PDF; 0 = yok → boş kaydedilir)
   const yuvarlamaAdim = yuvarlamaGecerli(formData.get("yuvarlamaAdim")) || null;
   const paraBirimi = paraBirimiDogrula(formData.get("paraBirimi"));
@@ -2509,6 +2514,7 @@ export async function fiyatListesiKaydet(formData: FormData) {
         paraBirimi,
         kdvDahil: formData.get("kdvDahil") === "evet",
         alisIskontoYuzde,
+        ...(formData.has("alisZamYuzde") ? { alisZamYuzde } : {}),
         satisIskontoYuzde,
         kartKarYuzde,
         yuvarlamaAdim,
@@ -2567,6 +2573,7 @@ export async function fiyatListesiKopyala(id: string) {
       iskontoYuzde: kaynak.iskontoYuzde,
       iskontoKapsam: kaynak.iskontoKapsam,
       alisIskontoYuzde: kaynak.alisIskontoYuzde,
+      alisZamYuzde: kaynak.alisZamYuzde,
       satisIskontoYuzde: kaynak.satisIskontoYuzde,
       kartKarYuzde: kaynak.kartKarYuzde,
       yuvarlamaAdim: kaynak.yuvarlamaAdim,
@@ -2658,6 +2665,7 @@ export async function fiyatListesiSecimdenKopyala(formData: FormData) {
       iskontoYuzde: kaynak.iskontoYuzde,
       iskontoKapsam: kaynak.iskontoKapsam,
       alisIskontoYuzde: kaynak.alisIskontoYuzde,
+      alisZamYuzde: kaynak.alisZamYuzde,
       satisIskontoYuzde: kaynak.satisIskontoYuzde,
       kartKarYuzde: kaynak.kartKarYuzde,
       yuvarlamaAdim: kaynak.yuvarlamaAdim,
