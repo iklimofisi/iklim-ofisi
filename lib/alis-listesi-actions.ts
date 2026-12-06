@@ -86,7 +86,7 @@ export async function fiyatListesiAlisYukle(formData: FormData) {
 
   const pdfKod = new Map(satirlar.map((s) => [kodSadele(s.kod), s]));
   const listeKodlari = new Set<string>(liste.kalemler.map((k) => kodSadele(k.kod)).filter((k) => k.length > 0));
-  const guncellemeler: ReturnType<typeof prisma.fiyatListesiKalem.update>[] = [];
+  const guncellemeler: { id: string; veri: { fiyat?: number; fiyat2?: number } }[] = [];
   const eslesenKodlar = new Set<string>();
   for (const k of liste.kalemler) {
     const s = pdfKod.get(kodSadele(k.kod));
@@ -98,7 +98,7 @@ export async function fiyatListesiAlisYukle(formData: FormData) {
       const satis = kardanSatis(s.alis, kar, liste.paraBirimi);
       if (satis !== k.fiyat2) veri.fiyat2 = satis;
     }
-    if (Object.keys(veri).length) guncellemeler.push(prisma.fiyatListesiKalem.update({ where: { id: k.id }, data: veri, select: { id: true } }));
+    if (Object.keys(veri).length) guncellemeler.push({ id: k.id, veri });
   }
 
   const kayit: AlisListesiKaydi = {
@@ -112,7 +112,7 @@ export async function fiyatListesiAlisYukle(formData: FormData) {
   };
 
   await prisma.$transaction([
-    ...guncellemeler,
+    ...guncellemeler.map((g) => prisma.fiyatListesiKalem.update({ where: { id: g.id }, data: g.veri, select: { id: true } })),
     prisma.fiyatListesi.update({
       where: { id: liste.id },
       // Yeni alış listesi gerçek fiyatlardır: önceki elle zam oranı sıfırlanır
