@@ -355,25 +355,47 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           satisBaslik={(liste.fiyat2Baslik || "Satış").trim()}
           karKullanilir={karKullanilir}
           varsayilanKar={liste.satisKarYuzde}
-          listeKodlari={liste.kalemler.map((k) => k.kod ?? "").filter(Boolean)}
+          listeKalemleri={liste.kalemler.map((k) => ({ id: k.id, kod: k.kod, ad: k.ad, bolum: k.bolum, aciklama: k.aciklama }))}
         />
-        {yuklenenAlis && (yuklenenAlis.listedeYok.length > 0 || yuklenenAlis.pdfteYok.length > 0) && (
-          <div className="text-xs text-metin/70 space-y-1 border-t border-hat pt-3">
-            {yuklenenAlis.listedeYok.length > 0 && (
-              <p>
-                <span className="font-semibold text-sicak-dim">PDF&apos;te var, listede yok ({yuklenenAlis.listedeYok.length}):</span>{" "}
-                <span className="font-mono">{yuklenenAlis.listedeYok.join(", ")}</span> — eklemek isterseniz aşağıdan ürün olarak ekleyip aynı kodu yazın.
-              </p>
-            )}
-            {yuklenenAlis.pdfteYok.length > 0 && (
-              <p>
-                <span className="font-semibold">Listede var, PDF&apos;te yok ({yuklenenAlis.pdfteYok.length}):</span>{" "}
-                <span className="font-mono">{yuklenenAlis.pdfteYok.join(", ")}</span>
-                {hazirAlisFiyatlari(hazir) ? " — bunların alışı hazır listeden gelir." : " — bunların alışı yok."}
-              </p>
-            )}
-          </div>
-        )}
+        {yuklenenAlis &&
+          ((yuklenenAlis.eklenen?.length ?? 0) > 0 ||
+            (yuklenenAlis.cikarilan?.length ?? 0) > 0 ||
+            yuklenenAlis.listedeYok.length > 0 ||
+            yuklenenAlis.pdfteYok.length > 0 ||
+            yuklenenAlis.cikarmaEngellendi) && (
+            <div className="text-xs text-metin/70 space-y-1 border-t border-hat pt-3">
+              <p className="font-semibold text-metin">Son yüklemede:</p>
+              {(yuklenenAlis.eklenen?.length ?? 0) > 0 && (
+                <p>
+                  <span className="font-semibold text-emerald-800">Eklenen yeni ürünler ({yuklenenAlis.eklenen!.length}):</span>{" "}
+                  <span className="font-mono">{yuklenenAlis.eklenen!.join(", ")}</span>
+                </p>
+              )}
+              {(yuklenenAlis.cikarilan?.length ?? 0) > 0 && (
+                <p>
+                  <span className="font-semibold text-sicak-dim">Üretimden kalktığı için çıkarılanlar ({yuklenenAlis.cikarilan!.length}):</span>{" "}
+                  <span className="font-mono">{yuklenenAlis.cikarilan!.join(", ")}</span>{" "}
+                  <span className="text-metin/45">(bilgileri İşlem Geçmişi&apos;nde)</span>
+                </p>
+              )}
+              {yuklenenAlis.cikarmaEngellendi && (
+                <p className="text-sicak-dim">PDF listenin yarısından azıyla eşleştiği için hiçbir ürün çıkarılmadı.</p>
+              )}
+              {yuklenenAlis.listedeYok.length > 0 && (
+                <p>
+                  <span className="font-semibold">PDF&apos;te var, listeye eklenmedi ({yuklenenAlis.listedeYok.length}):</span>{" "}
+                  <span className="font-mono">{yuklenenAlis.listedeYok.join(", ")}</span>
+                </p>
+              )}
+              {yuklenenAlis.pdfteYok.length > 0 && (
+                <p>
+                  <span className="font-semibold">Listede var, PDF&apos;te yok ({yuklenenAlis.pdfteYok.length}):</span>{" "}
+                  <span className="font-mono">{yuklenenAlis.pdfteYok.join(", ")}</span>
+                  {hazirAlisFiyatlari(hazir) ? " — bunların alışı hazır listeden gelir." : " — bunların alışı yok."}
+                </p>
+              )}
+            </div>
+          )}
       </div>
     </details>
   );

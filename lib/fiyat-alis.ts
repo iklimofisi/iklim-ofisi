@@ -19,6 +19,9 @@ export type AlisListesiKaydi = {
   listedeYok: string[]; // PDF'te olup listede olmayan kodlar
   pdfteYok: string[]; // listede olup PDF'te olmayan kodlar
   listeGuncellendi: boolean;
+  eklenen?: string[]; // bu yüklemede listeye eklenen yeni ürün kodları
+  cikarilan?: string[]; // bu yüklemede listeden çıkarılan (üretimden kalkmış) ürün kodları
+  cikarmaEngellendi?: boolean; // PDF listenin çoğuyla eşleşmediği için ürün çıkarılmadı
 };
 
 export function alisListesiOku(json: string | null | undefined): AlisListesiKaydi | null {
@@ -37,6 +40,9 @@ export function alisListesiOku(json: string | null | undefined): AlisListesiKayd
       listedeYok: Array.isArray(v.listedeYok) ? v.listedeYok.map(String) : [],
       pdfteYok: Array.isArray(v.pdfteYok) ? v.pdfteYok.map(String) : [],
       listeGuncellendi: !!v.listeGuncellendi,
+      eklenen: Array.isArray(v.eklenen) ? v.eklenen.map(String) : [],
+      cikarilan: Array.isArray(v.cikarilan) ? v.cikarilan.map(String) : [],
+      cikarmaEngellendi: !!v.cikarmaEngellendi,
     };
   } catch {
     return null;
