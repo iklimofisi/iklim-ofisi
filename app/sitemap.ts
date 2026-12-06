@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { MAKALELER, makaleIsoTarihi } from "./blog/data";
 
-// Not: "/referanslar" sayfası içerik eklenene kadar Google'a kapalı olduğu için listede yok.
 export default function sitemap(): MetadataRoute.Sitemap {
   const taban = "https://iklimofisi.com";
   const sayfalar: { yol: string; oncelik: number }[] = [
@@ -14,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { yol: "/ayen", oncelik: 0.8 },
     { yol: "/hava-perdesi", oncelik: 0.8 },
     { yol: "/iletisim", oncelik: 0.8 },
+    { yol: "/referanslar", oncelik: 0.7 },
     { yol: "/hakkimizda", oncelik: 0.6 },
     { yol: "/hesaplama", oncelik: 0.6 },
     { yol: "/blog", oncelik: 0.6 },
