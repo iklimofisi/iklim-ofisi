@@ -9,9 +9,9 @@ export type Dil3 = "tr" | "en" | "de";
 
 // Sitenin en altında (her sayfada) küçük yazıyla görünen marka notu
 export const VARSAYILAN_MARKA_NOTU: Record<Dil3, string> = {
-  tr: "İklim Ofisi, bir Metatron Mekanik markasıdır.",
-  en: "İklim Ofisi is a brand of Metatron Mekanik.",
-  de: "İklim Ofisi ist eine Marke von Metatron Mekanik.",
+  tr: "İklim Ofisi – Metatron Çözüm Ortaklığı",
+  en: "İklim Ofisi – Metatron solution partnership",
+  de: "İklim Ofisi – Metatron Lösungspartnerschaft",
 };
 
 // Panelde hesap girilmemişse (NULL) kullanılan sosyal medya adresleri

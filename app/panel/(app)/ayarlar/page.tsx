@@ -212,7 +212,7 @@ export default async function AyarlarSayfasi() {
                 name="markaNotu"
                 maxLength={300}
                 defaultValue={markaNotuAl(sirket, "tr")}
-                placeholder="Örn: İklim Ofisi, bir Metatron Mekanik markasıdır. — boş bırakılırsa gösterilmez"
+                placeholder="Örn: İklim Ofisi – Metatron Çözüm Ortaklığı — boş bırakılırsa gösterilmez"
                 className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm"
               />
             </div>

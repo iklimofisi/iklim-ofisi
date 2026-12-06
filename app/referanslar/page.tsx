@@ -16,6 +16,7 @@ const tr = {
   h1: "Referans Projelerimiz",
   giris:
     "Konut, kamu, otel, sanayi ve ticari yapılarda VRF klima, havalandırma ve mekanik tesisat uygulamaları.",
+  ortaklik: "İklim Ofisi – Metatron Çözüm Ortaklığı ile hayata geçirilen projeler.",
   proje: "referans proje",
   unite: "VRF iç ünite",
   sektor: "farklı sektör",
@@ -36,6 +37,7 @@ const en: Metin = {
   h1: "Our Reference Projects",
   giris:
     "VRF air conditioning, ventilation and mechanical installation projects in residential, public, hotel, industrial and commercial buildings.",
+  ortaklik: "Projects delivered through the İklim Ofisi – Metatron solution partnership.",
   proje: "reference projects",
   unite: "VRF indoor units",
   sektor: "sectors",
@@ -54,6 +56,7 @@ const de: Metin = {
   h1: "Unsere Referenzprojekte",
   giris:
     "VRF-Klimatisierung, Lüftung und Haustechnik in Wohn-, öffentlichen, Hotel-, Industrie- und Gewerbebauten.",
+  ortaklik: "Projekte aus der Lösungspartnerschaft İklim Ofisi – Metatron.",
   proje: "Referenzprojekte",
   unite: "VRF-Innengeräte",
   sektor: "Branchen",
@@ -110,6 +113,7 @@ export default function ReferanslarPage() {
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">{t.h1}</h1>
             <p className="text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">{t.giris}</p>
+            <p className="text-xs font-semibold tracking-wide text-teal-800">{t.ortaklik}</p>
           </div>
 
           <dl className="grid grid-cols-3 gap-4 max-w-3xl mx-auto text-center">
