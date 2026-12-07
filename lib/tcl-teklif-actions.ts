@@ -1,8 +1,8 @@
 "use server";
 
 // -----------------------------------------------------------------------------
-// TCL / VIESSMANN / BOSCH (NETİSA) / MITSUBISHI HEAVY (FORM MHI) TEKLİF PDF'İNDEN TEDARİKÇİ (SATINALMA) TEKLİFİ
-// PDF'in biçimi kendiliğinden tanınır (Viessmann, Form MHI, Bosch/Netisa ya da TCL teklifi).
+// TCL / VIESSMANN / BOSCH (NETİSA) / MITSUBISHI HEAVY (FORM MHI) / SAMSUNG (ASYA İKLİMLENDİRME) TEKLİF PDF'İNDEN
+// TEDARİKÇİ (SATINALMA) TEKLİFİ. PDF'in biçimi kendiliğinden tanınır (Asya/Samsung, Viessmann, Form MHI, Bosch/Netisa ya da TCL).
 // Yazı katmanı olmayan PDF'te (ör. "Microsoft Print to PDF" ile basılmış Netisa teklifi)
 // sayfalar tarayıcıda görüntüden okunur (OCR) ve okunan metin "ocrMetni" alanıyla gelir.
 //   tclTeklifPdfOku    : yüklenen PDF'i okur, önizleme için döner (veritabanına YAZMAZ)
@@ -21,6 +21,7 @@ import { tclTeklifAyikla, tclKalemAciklamasi, type TclSonuc } from "@/lib/tcl-te
 import { viessmannTeklifAyikla, viessmannTeklifiMi } from "@/lib/viessmann-teklif-ayikla";
 import { netisaTeklifAyikla, netisaTeklifiMi } from "@/lib/netisa-teklif-ayikla";
 import { mhiTeklifAyikla, mhiTeklifiMi } from "@/lib/mhi-teklif-ayikla";
+import { asyaTeklifAyikla, asyaTeklifiMi } from "@/lib/asya-teklif-ayikla";
 
 const EN_BUYUK = 10 * 1024 * 1024;
 const OCR_EN_UZUN = 200_000; // tarayıcıda okunan metin (karakter)
@@ -99,7 +100,10 @@ async function dosyayiOku(
       sonuc = netisaTeklifAyikla(ocr, true);
     } else {
       const metin = sayfaMetni(sayfalar);
-      sonuc = viessmannTeklifiMi(sayfalar)
+      // Asya İklimlendirme (Samsung, Gelişim Yazılım teklif programı) en başta: işaretleri kesindir
+      sonuc = asyaTeklifiMi(sayfalar)
+        ? asyaTeklifAyikla(sayfalar)
+        : viessmannTeklifiMi(sayfalar)
         ? { ...viessmannTeklifAyikla(sayfalar), firma: "VIESSMANN" }
         : mhiTeklifiMi(sayfalar)
           ? mhiTeklifAyikla(sayfalar)

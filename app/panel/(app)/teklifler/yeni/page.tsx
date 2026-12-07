@@ -68,7 +68,9 @@ export default async function YeniTeklifSayfasi({
     // Viessmann teklifinden gelen ürünler (tedarikçi adı ya da "Vitoclima" ürün adı) Viessmann markasıyla
     const tclMi = /tcl/i.test(satinalma.tedarikci.ad) || satinalma.kalemler.some((k) => /^TMV-/i.test(k.aciklama));
     const viessmannMi = /viessmann/i.test(satinalma.tedarikci.ad) || satinalma.kalemler.some((k) => /^Vitoclima|Viessmann/i.test(k.aciklama));
-    const markaAdi = viessmannMi ? "VIESSMANN" : tclMi ? "TCL" : "";
+    // Asya İklimlendirme teklifinden gelen ürünler (tedarikçi adı ya da Samsung model kodu: AM080AXVAGH/EU, AJ070HCJ3KG/EA) Samsung markasıyla
+    const samsungMi = /asya|samsung/i.test(satinalma.tedarikci.ad) || satinalma.kalemler.some((k) => /^A[MJ]\d{3}[A-Z0-9]+\/(EU|EA|TK)\b/i.test(k.aciklama));
+    const markaAdi = viessmannMi ? "VIESSMANN" : tclMi ? "TCL" : samsungMi ? "SAMSUNG" : "";
     const tclMarka = markaAdi ? markalar.find((m) => m.ad.trim().toLocaleUpperCase("tr-TR") === markaAdi) : undefined;
     aktarimKalemleri = d.kalemler.map((k, i) => ({
       key: `aktarim-${i}`,
@@ -109,14 +111,14 @@ export default async function YeniTeklifSayfasi({
       {!satinalma && satinalmaYetkisi && (
         <details className="group bg-soguk-light/30 border border-soguk/40 rounded-lg p-4 mb-5">
           <summary className="cursor-pointer list-none flex items-center justify-between gap-3">
-            <span className="text-sm font-semibold text-soguk-dim">📄 TCL / Viessmann teklif PDF&apos;inden doldur</span>
+            <span className="text-sm font-semibold text-soguk-dim">📄 TCL / Viessmann / Samsung (Asya) teklif PDF&apos;inden doldur</span>
             <span className="text-xs text-metin/50 group-open:hidden">Aç</span>
             <span className="text-xs text-metin/50 hidden group-open:inline">Kapat</span>
           </summary>
           <p className="text-xs text-metin/60 mt-2 mb-3">
             PDF&apos;i seçin, alış iskontosu ve kâr oranını yazın: kalemler ürün gruplarıyla, iskonto düşülüp kâr eklenmiş fiyatla aşağıdaki forma
-            gelir. Tedarikçi teklifi Satınalma bölümüne de kaydedilir. TCL ve Viessmann tekliflerinin biçimi kendiliğinden tanınır (Viessmann
-            fiyatları zaten net alış olduğu için iskonto genelde boş bırakılır).
+            gelir. Tedarikçi teklifi Satınalma bölümüne de kaydedilir. TCL, Viessmann, Bosch, MHI ve Asya İklimlendirme (Samsung) tekliflerinin biçimi kendiliğinden
+            tanınır (Viessmann fiyatları zaten net alış olduğu için iskonto genelde boş bırakılır; Asya teklifinde toplam iskonto varsa oranı kendiliğinden yazılır).
           </p>
           <TclTeklifYukle tedarikciler={tedarikciler} konular={konuKayitlari.map((k) => k.baslik).filter(Boolean)} teklifeAktar />
         </details>
