@@ -27,6 +27,9 @@ import { miktarYaz } from "@/lib/birimler";
 import { sayfaYetkisi } from "@/lib/oturum";
 import { maliyetGorur, gorebilir } from "@/lib/roller";
 import { siparisKapaliMi } from "@/lib/siparis-durum";
+import type { Metadata } from "next";
+import { suankiKullanici } from "@/lib/oturum";
+import { teklifBelgeKodu, teklifDosyaAdi } from "@/lib/teklif-dosya-adi";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +64,16 @@ function kurumsalTeklifKodu(teklifNo: number, tarih: Date) {
   const yil = new Date(tarih).getFullYear();
   const siraNo = String(teklifNo).padStart(5, "0");
   return `IKL-${yil}-${siraNo}`;
+}
+
+// Sayfa başlığı = "PDF olarak kaydet"teki dosya adı: "İklim Ofisi - <teklif adı> - IKL-2026-00042"
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  if (!(await suankiKullanici())) return { title: { absolute: "Teklif · İklim Ofisi" } };
+  const t = await prisma.teklif
+    .findUnique({ where: { id: params.id }, select: { teklifNo: true, baslik: true, ilkTarih: true, tarih: true, revizyonlar: { select: { tarih: true } } } })
+    .catch(() => null);
+  if (!t) return { title: { absolute: "Teklif · İklim Ofisi" } };
+  return { title: { absolute: teklifDosyaAdi(t.baslik, teklifBelgeKodu(t.teklifNo, ilkHazirlanmaTarihi(t))) } };
 }
 
 export default async function TeklifDetay({ params }: { params: { id: string } }) {

@@ -5,7 +5,8 @@ import { cookies, headers } from "next/headers";
 import { paylasilanTeklif, onizlemeBotuMu, goruntulenmeKaydet, hazirlayanaBildir, htmlGuvenli } from "@/lib/teklif-paylasim";
 import { teklifLinktenOnayla } from "@/lib/teklif-onay";
 import { getSirketAyarlari } from "@/lib/sirket";
-import { musteriToplami, musteriTeklifTarihi } from "@/lib/teklif-hesap";
+import { musteriToplami, musteriTeklifTarihi, ilkHazirlanmaTarihi } from "@/lib/teklif-hesap";
+import { teklifBelgeKodu, teklifDosyaAdi } from "@/lib/teklif-dosya-adi";
 import { teklifTlKarsiligi, TL_NOTU } from "@/lib/musteri-kur";
 import { belgeMarkaNotu } from "@/lib/kurumsal";
 import { whatsappLinki } from "@/lib/gorusme";
@@ -24,7 +25,12 @@ export async function generateMetadata({ params }: { params: { anahtar: string }
   const sonuc = await paylasilanTeklif(params.anahtar);
   const baslik = sonuc ? `Fiyat Teklifi ${teklifKodu(sonuc.teklif.teklifNo)}` : "Teklif bulunamadı";
   return {
-    title: { absolute: `${baslik} · İklim Ofisi` },
+    // Sayfa başlığı = "PDF olarak kaydet"teki dosya adı (önizleme başlığı aşağıda ayrı, firma/fiyat içermez)
+    title: {
+      absolute: sonuc
+        ? teklifDosyaAdi(sonuc.teklif.baslik, teklifBelgeKodu(sonuc.teklif.teklifNo, ilkHazirlanmaTarihi(sonuc.teklif)))
+        : `${baslik} · İklim Ofisi`,
+    },
     description: "İklim Ofisi Mühendislik fiyat teklifi",
     robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
     // WhatsApp önizlemesinde firma/fiyat bilgisi görünmesin

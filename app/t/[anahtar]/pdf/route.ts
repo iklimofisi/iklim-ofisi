@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { paylasilanTeklif } from "@/lib/teklif-paylasim";
 import { teklifPdfOlustur } from "@/lib/pdf-olustur";
 import { getSirketAyarlari } from "@/lib/sirket";
+import { ilkHazirlanmaTarihi } from "@/lib/teklif-hesap";
+import { teklifBelgeKodu, teklifDosyaAdi, pdfDosyaBasligi } from "@/lib/teklif-dosya-adi";
 
 // Müşteri linkinden açılan teklif PDF'i (e-postaya eklenen PDF ile birebir aynı)
 export const dynamic = "force-dynamic";
@@ -13,12 +15,13 @@ export async function GET(_req: NextRequest, { params }: { params: { anahtar: st
 
   const sirket = await getSirketAyarlari();
   const pdf = await teklifPdfOlustur(sonuc.teklif, sirket);
-  const ad = `Teklif-TKL-${String(sonuc.teklif.teklifNo).padStart(4, "0")}.pdf`;
+  // Dosya adı teklifin adıyla: "İklim Ofisi - <teklif adı> - IKL-2026-00042.pdf"
+  const ad = teklifDosyaAdi(sonuc.teklif.baslik, teklifBelgeKodu(sonuc.teklif.teklifNo, ilkHazirlanmaTarihi(sonuc.teklif)));
 
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${ad}"`,
+      "Content-Disposition": pdfDosyaBasligi(ad, false),
       "Cache-Control": "private, no-store",
       "X-Robots-Tag": "noindex, nofollow",
     },

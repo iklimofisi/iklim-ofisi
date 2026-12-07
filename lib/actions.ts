@@ -15,7 +15,8 @@ function htmlKacir(m: string) {
 }
 import { getSirketAyarlari, SIRKET_ETIKETI } from "@/lib/sirket";
 import { teklifPdfOlustur } from "@/lib/pdf-olustur";
-import { musteriToplami } from "@/lib/teklif-hesap";
+import { musteriToplami, ilkHazirlanmaTarihi } from "@/lib/teklif-hesap";
+import { teklifBelgeKodu, teklifDosyaAdi } from "@/lib/teklif-dosya-adi";
 import { sablonGrubu, sablonlariGrupla, notlariUygula, ozelNotlariOku } from "@/lib/sablon";
 import { tekliftenKalemler, maddeleriOku, STANDART_MADDELER, PARA_BIRIMLERI } from "@/lib/sozlesme";
 import { tutarOku } from "@/lib/toplam-dagit";
@@ -3254,7 +3255,8 @@ export async function teklifMusteriyeEpostaGonder(formData: FormData) {
     replyTo: giren.email,
     ekler: [
       {
-        filename: `Teklif-TKL-${String(teklif.teklifNo).padStart(4, "0")}.pdf`,
+        // Ek adı teklifin adıyla: "İklim Ofisi - <teklif adı> - IKL-2026-00042.pdf"
+        filename: `${teklifDosyaAdi(teklif.baslik, teklifBelgeKodu(teklif.teklifNo, ilkHazirlanmaTarihi(teklif)))}.pdf`,
         content: pdfBuffer,
       },
     ],
