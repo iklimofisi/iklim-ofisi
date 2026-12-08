@@ -64,24 +64,30 @@ export default async function YeniTeklifSayfasi({
   if (satinalma) {
     const d = donusumKalemleri(satinalma, marj);
     aktarimFiyatsiz = d.fiyatsizVar;
-    // TCL ürünleri (tedarikçi adı ya da TCL model kodu) panelde TCL markasıyla gelir;
-    // Viessmann teklifinden gelen ürünler (tedarikçi adı ya da "Vitoclima" ürün adı) Viessmann markasıyla
-    const tclMi = /tcl/i.test(satinalma.tedarikci.ad) || satinalma.kalemler.some((k) => /^TMV-/i.test(k.aciklama));
-    const viessmannMi = /viessmann/i.test(satinalma.tedarikci.ad) || satinalma.kalemler.some((k) => /^Vitoclima|Viessmann/i.test(k.aciklama));
-    // Asya İklimlendirme teklifinden gelen ürünler (tedarikçi adı ya da Samsung model kodu: AM080AXVAGH/EU, AJ070HCJ3KG/EA) Samsung markasıyla
-    const samsungMi = /asya|samsung/i.test(satinalma.tedarikci.ad) || satinalma.kalemler.some((k) => /^A[MJ]\d{3}[A-Z0-9]+\/(EU|EA|TK)\b/i.test(k.aciklama));
-    const markaAdi = viessmannMi ? "VIESSMANN" : tclMi ? "TCL" : samsungMi ? "SAMSUNG" : "";
-    // İ-Mech teklifinden gelen ürünler (tedarikçi adı ya da Mitsubishi Electric model kodu: PUMY-, PKFY-, PLA-, PAC-, CMY- …)
-    // panelde "Mitsubishi Electric" markasıyla
-    const mitsubishiMi =
-      !markaAdi &&
-      (/i\s*-?\s*mech|mitsubishi\s*electric/i.test(satinalma.tedarikci.ad) ||
-        satinalma.kalemler.some((k) => /^(PUMY|PUHY|PURY|PKFY|PEFY|PLFY|PCFY|PFFY|PLA|PUZ|PEAD|PCA|PKA|MSZ|MUZ|SEZ|SUZ|PAC-|CMY-)/i.test(k.aciklama)));
-    const tclMarka = markaAdi
-      ? markalar.find((m) => m.ad.trim().toLocaleUpperCase("tr-TR") === markaAdi)
-      : mitsubishiMi
-        ? markalar.find((m) => /mitsubishi\s*electric/i.test(m.ad))
-        : undefined;
+    // MARKA: önce ürün kodlarına bakılır (kesin), bulunamazsa tedarikçinin adına.
+    // Mitsubishi Electric (İ-Mech): PUMY-, PKFY-, PLA-, PAC-, CMY- … · Samsung (Asya): AM080AXVAGH/EU, AJ070HCJ3KG/EA
+    // Viessmann: "Vitoclima" · TCL: TMV-
+    const aciklamalar = satinalma.kalemler.map((k) => k.aciklama);
+    const kodVar = (re: RegExp) => aciklamalar.some((a) => re.test(a));
+    const ted = satinalma.tedarikci.ad;
+    const markaDesen: RegExp | null = kodVar(/^(PUMY|PUHY|PURY|PKFY|PEFY|PLFY|PCFY|PFFY|PLA-|PUZ-|PEAD|PCA-|PKA-|MSZ-|MUZ-|SEZ-|SUZ-|PAC-|CMY-)/i)
+      ? /mitsubishi\s*electric/i
+      : kodVar(/^A[MJ]\d{3}[A-Z0-9]+\/(EU|EA|TK)\b/i)
+        ? /^samsung$/i
+        : kodVar(/^Vitoclima|Viessmann/i)
+          ? /^viessmann$/i
+          : kodVar(/^TMV-/i)
+            ? /^tcl$/i
+            : /viessmann/i.test(ted)
+              ? /^viessmann$/i
+              : /asya|samsung/i.test(ted)
+                ? /^samsung$/i
+                : /i\s*-?\s*mech|mitsubishi\s*electric/i.test(ted)
+                  ? /mitsubishi\s*electric/i
+                  : /tcl/i.test(ted)
+                    ? /^tcl$/i
+                    : null;
+    const tclMarka = markaDesen ? markalar.find((m) => markaDesen.test(m.ad.trim())) : undefined;
     aktarimKalemleri = d.kalemler.map((k, i) => ({
       key: `aktarim-${i}`,
       bolum: k.bolum || "Genel Kalemler",

@@ -39,7 +39,9 @@ export default function TclTeklifYukle({
   const [sonuc, setSonuc] = useState<TclSonuc | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [baslik, setBaslik] = useState(sabitKonu ?? "");
-  const [tedarikciId, setTedarikciId] = useState(() => tedarikciler.find((t) => /tcl/i.test(t.ad))?.id ?? "");
+  // Tedarikçi PDF'in biçimine göre seçilir; bulunamazsa boş kalır (yanlışlıkla TCL'ye kaydedilmesin)
+  const [tedarikciId, setTedarikciId] = useState("");
+  const [tedarikciYok, setTedarikciYok] = useState(""); // PDF'in firması tedarikçilerde bulunamadıysa adı
   const [tedarikciElle, setTedarikciElle] = useState(false); // kullanıcı tedarikçiyi kendisi seçtiyse PDF'e göre değiştirilmez
   const [iskontoMetin, setIskontoMetin] = useState("");
   const iskN = (() => {
@@ -93,7 +95,22 @@ export default function TclTeklifYukle({
                   ? /mhi|mitsubishi\s*heavy|form\s*(mhi|klima|group)/i
                   : /tcl/i;
           const t = tedarikciler.find((x) => desen.test(x.ad));
-          if (t) setTedarikciId(t.id);
+          setTedarikciId(t?.id ?? "");
+          setTedarikciYok(
+            t
+              ? ""
+              : r.sonuc.firma === "IMECH"
+                ? "İ-Mech (Mitsubishi Electric)"
+                : r.sonuc.firma === "ASYA"
+                  ? "Asya İklimlendirme (Samsung)"
+                  : r.sonuc.firma === "VIESSMANN"
+                    ? "Viessmann"
+                    : r.sonuc.firma === "BOSCH"
+                      ? "Bosch / Netisa"
+                      : r.sonuc.firma === "MHI"
+                        ? "Form MHI"
+                        : "TCL"
+          );
         }
         if (!sabitKonu && !baslik.trim() && r.sonuc.projeAdi) setBaslik(r.sonuc.projeAdi);
         // PDF'te toplam iskonto varsa (Asya / Samsung) alış iskontosu kendiliğinden yazılır (değiştirilebilir)
@@ -171,6 +188,7 @@ export default function TclTeklifYukle({
             onChange={(e) => {
               setTedarikciId(e.target.value);
               setTedarikciElle(true);
+              setTedarikciYok("");
             }}
             className={kutu}
           >
@@ -181,6 +199,11 @@ export default function TclTeklifYukle({
               </option>
             ))}
           </select>
+          {tedarikciYok && (
+            <p className="text-[10px] text-sicak-dim mt-0.5">
+              {tedarikciYok} tedarikçilerde yok: listeden seçin ya da önce Satınalma → Tedarikçiler&apos;den ekleyin.
+            </p>
+          )}
         </div>
         <div>
           <label className="block text-xs font-medium text-metin/60 mb-1">Alış iskontosu (%)</label>
