@@ -2,7 +2,8 @@
 
 // -----------------------------------------------------------------------------
 // TCL / VIESSMANN / BOSCH (NETİSA) / MITSUBISHI HEAVY (FORM MHI) / SAMSUNG (ASYA İKLİMLENDİRME) TEKLİF PDF'İNDEN
-// TEDARİKÇİ (SATINALMA) TEKLİFİ. PDF'in biçimi kendiliğinden tanınır (Asya/Samsung, Viessmann, Form MHI, Bosch/Netisa ya da TCL).
+// TEDARİKÇİ (SATINALMA) TEKLİFİ. PDF'in biçimi kendiliğinden tanınır (Asya/Samsung, İ-Mech/Mitsubishi Electric, Viessmann,
+// Form MHI, Bosch/Netisa ya da TCL).
 // Yazı katmanı olmayan PDF'te (ör. "Microsoft Print to PDF" ile basılmış Netisa teklifi)
 // sayfalar tarayıcıda görüntüden okunur (OCR) ve okunan metin "ocrMetni" alanıyla gelir.
 //   tclTeklifPdfOku    : yüklenen PDF'i okur, önizleme için döner (veritabanına YAZMAZ)
@@ -22,6 +23,7 @@ import { viessmannTeklifAyikla, viessmannTeklifiMi } from "@/lib/viessmann-tekli
 import { netisaTeklifAyikla, netisaTeklifiMi } from "@/lib/netisa-teklif-ayikla";
 import { mhiTeklifAyikla, mhiTeklifiMi } from "@/lib/mhi-teklif-ayikla";
 import { asyaTeklifAyikla, asyaTeklifiMi } from "@/lib/asya-teklif-ayikla";
+import { imechTeklifAyikla, imechTeklifiMi } from "@/lib/imech-teklif-ayikla";
 
 const EN_BUYUK = 10 * 1024 * 1024;
 const OCR_EN_UZUN = 200_000; // tarayıcıda okunan metin (karakter)
@@ -101,8 +103,11 @@ async function dosyayiOku(
     } else {
       const metin = sayfaMetni(sayfalar);
       // Asya İklimlendirme (Samsung, Gelişim Yazılım teklif programı) en başta: işaretleri kesindir
+      // İ-Mech (Mitsubishi Electric) de kesin işaretlidir ("IMECH MÜHENDİSLİK" + "MITSUBISHI ELECTRIC" + "Model No")
       sonuc = asyaTeklifiMi(sayfalar)
         ? asyaTeklifAyikla(sayfalar)
+        : imechTeklifiMi(sayfalar)
+        ? imechTeklifAyikla(sayfalar)
         : viessmannTeklifiMi(sayfalar)
         ? { ...viessmannTeklifAyikla(sayfalar), firma: "VIESSMANN" }
         : mhiTeklifiMi(sayfalar)

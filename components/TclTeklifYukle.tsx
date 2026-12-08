@@ -83,6 +83,8 @@ export default function TclTeklifYukle({
           const desen =
             r.sonuc.firma === "ASYA"
               ? /asya|samsung/i
+              : r.sonuc.firma === "IMECH"
+              ? /i\s*-?\s*mech|mitsubishi\s*electric/i
               : r.sonuc.firma === "VIESSMANN"
               ? /viessmann/i
               : r.sonuc.firma === "BOSCH"
@@ -118,7 +120,7 @@ export default function TclTeklifYukle({
   const pb = sonuc?.paraBirimi ?? "USD";
   // Viessmann ve Form MHI tekliflerindeki fiyatlar net alıştır (liste fiyatı değil)
   // Asya (Samsung) teklifinde iskonto satırı yoksa fiyatlar nettir; iskonto varsa liste fiyatıdır
-  const netAlisli = sonuc?.firma === "VIESSMANN" || sonuc?.firma === "MHI" || (sonuc?.firma === "ASYA" && !sonuc.iskontoYuzde);
+  const netAlisli = sonuc?.firma === "VIESSMANN" || sonuc?.firma === "MHI" || sonuc?.firma === "IMECH" || (sonuc?.firma === "ASYA" && !sonuc.iskontoYuzde);
   const tutuyor = sonuc && !sonuc.fiyatsiz && sonuc.netTutar != null ? Math.abs(sonuc.netTutar - sonuc.kalemToplami) <= 1 : null;
   const kutu = "focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm bg-white";
 
@@ -128,7 +130,7 @@ export default function TclTeklifYukle({
       {ocrMetni && <input type="hidden" name="ocrMetni" value={ocrMetni} />}
       <div className={`grid gap-3 ${teklifeAktar ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
         <div>
-          <label className="block text-xs font-medium text-metin/60 mb-1">TCL / Viessmann / Bosch / MHI / Samsung (Asya) teklif PDF&apos;i *</label>
+          <label className="block text-xs font-medium text-metin/60 mb-1">TCL / Viessmann / Bosch / MHI / Samsung / Mitsubishi Electric teklif PDF&apos;i *</label>
           <input
             name="pdf"
             type="file"
@@ -194,7 +196,7 @@ export default function TclTeklifYukle({
             {sonuc?.firma === "ASYA" && sonuc.iskontoYuzde
               ? `PDF'teki toplam iskonto (%${sonuc.iskontoYuzde.toLocaleString("tr-TR")}) yazıldı; liste fiyatlarından düşülür.`
               : netAlisli && sonuc
-              ? `${sonuc.firma === "MHI" ? "Form MHI" : sonuc.firma === "ASYA" ? "Asya (Samsung)" : "Viessmann"} fiyatları zaten net alış; iskonto yoksa boş bırakın.`
+              ? `${sonuc.firma === "MHI" ? "Form MHI" : sonuc.firma === "ASYA" ? "Asya (Samsung)" : sonuc.firma === "IMECH" ? "İ-Mech (Mitsubishi Electric)" : "Viessmann"} fiyatları zaten net alış; iskonto yoksa boş bırakın.`
               : "PDF'teki liste fiyatlarından düşülür; sonradan değiştirilebilir."}
           </p>
         </div>
@@ -219,6 +221,7 @@ export default function TclTeklifYukle({
               {sonuc.firma === "BOSCH" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Bosch · Netisa</span>}
               {sonuc.firma === "MHI" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Mitsubishi Heavy · Form MHI</span>}
               {sonuc.firma === "ASYA" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Samsung · Asya İklimlendirme</span>}
+              {sonuc.firma === "IMECH" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Mitsubishi Electric · İ-Mech</span>}
               <strong className="text-metin">{sonuc.projeAdi || "Proje adı okunamadı"}</strong>
               <span className="text-metin/50"> · {sonuc.tarih || "tarih yok"} · {sonuc.kalemler.length} kalem · {pb}</span>
             </span>
@@ -233,7 +236,7 @@ export default function TclTeklifYukle({
                   {sonuc.netTutar != null && (
                     <span className={tutuyor ? "text-emerald-700" : "text-sicak-dim"}>
                       {" "}
-                      · PDF {sonuc.firma === "VIESSMANN" ? "Pozisyonlar toplamı" : sonuc.firma === "MHI" ? "Genel toplam" : sonuc.firma === "ASYA" ? "Toplam tutar" : "Net Tutar"} {para(sonuc.netTutar, pb)} {tutuyor ? "✓" : "⚠"}
+                      · PDF {sonuc.firma === "VIESSMANN" ? "Pozisyonlar toplamı" : sonuc.firma === "MHI" ? "Genel toplam" : sonuc.firma === "ASYA" ? "Toplam tutar" : sonuc.firma === "IMECH" ? "Toplam" : "Net Tutar"} {para(sonuc.netTutar, pb)} {tutuyor ? "✓" : "⚠"}
                     </span>
                   )}
                 </>
