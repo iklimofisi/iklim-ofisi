@@ -307,6 +307,7 @@ model FiyatListesiPaylasim {
   iptalTarihi     DateTime?
   iptalEdenAdi    String?
   haric           String? // bu linkte GÖSTERİLMEYEN ürünlerin seçim anahtarları (JSON dizi; boş = tüm ürünler)
+  iskontoYuzde    Float? // bu linkin iskontosu (%; 0 = iskontosuz). Listenin iskontosu değişse de link etkilenmez. Boş = listenin iskontosu
 
   @@index([listeId])
 }

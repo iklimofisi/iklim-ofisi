@@ -47,6 +47,7 @@ const MESAJLAR: Record<string, string> = {
   "fiyat-link-olusturuldu": "Müşteri linki oluşturuldu. Kopyalayıp ya da WhatsApp ile gönderebilirsiniz; fiyatları değiştirdiğinizde link kendiliğinden güncellenir.",
   "fiyat-link-iptal": "Link iptal edildi; bu kişi listeyi artık açamaz.",
   "fiyat-link-urunler": "Linkteki ürünler güncellendi; link adresi aynı kaldı.",
+  "fiyat-link-iskonto": "Linkin iskontosu güncellendi; yalnız bu link etkilendi, adres aynı kaldı.",
   "eposta-test-ok": "Deneme e-postası gönderildi. Gelen kutunuzu (ve Spam klasörünü) kontrol edin.",
 };
 
@@ -56,6 +57,7 @@ const HATALAR: Record<string, string> = {
   "alis-listesi-dosya-yok": "Önce alış listesi PDF dosyasını seçin.",
   "alis-listesi-buyuk": "Dosya çok büyük (10 MB üstü). Hiçbir fiyat değişmedi.",
   "alis-listesi-yetki": "Alış listesini yalnız maliyet görme yetkisi olanlar yükleyebilir.",
+  "fiyat-link-iskonto-hatali": "İskonto 0 ile 100 arasında bir sayı olmalı (ör. 10 ya da 12,5). Link değişmedi.",
   "kurumsal-sql-eksik": "Kaydedilemedi: önce Neon'da prisma/manuel/2026-12-06_kurumsal_site_ayarlari.sql dosyası çalıştırılmalı.",
   "eposta-hatasi": "E-posta GÖNDERİLEMEDİ. Tekrar deneyin; sürerse nedeni Ayarlar → E-posta Durumu bölümünde görünür.",
   "eposta-kur-hatasi": "E-posta GÖNDERİLMEDİ: TL karşılığı için kur yazılmadı ya da anlaşılamadı (örn. 50,75). Kuru düzeltip yeniden gönderin.",

@@ -21,11 +21,13 @@ export const dosyaAdi = (t: string) =>
     .slice(0, 80) || "Fiyat-Listesi") + ".pdf";
 
 // haric: çıkarılacak kalem kimlikleri (panelde seçerek PDF); haricAnahtarlar: çıkarılacak ürünlerin
-// seçim anahtarları (müşteri linkinde gizlenen ürünler)
+// seçim anahtarları (müşteri linkinde gizlenen ürünler); iskontoYuzde: müşteri linkinin kendi iskontosu
+// (verilirse listenin iskontosu yerine bu uygulanır; null/undefined = listenin iskontosu)
 export async function fiyatListesiPdfHazirla(
   id: string,
   haric: Set<string> = new Set(),
-  haricAnahtarlar: Set<string> = new Set()
+  haricAnahtarlar: Set<string> = new Set(),
+  iskontoYuzde?: number | null
 ): Promise<{ pdf: Buffer; baslik: string } | null> {
   const liste = await prisma.fiyatListesi.findUnique({
     where: { id },
@@ -79,7 +81,8 @@ export async function fiyatListesiPdfHazirla(
   const aciklama = liste.aciklama && kalemler.length > 0 && kalemler.length < liste.kalemler.length ? secimAciklamasi(kalemler) || liste.aciklama : liste.aciklama;
 
   const sirket = await getSirketAyarlari();
-  const pdf = fiyatListesiPdfOlustur({ ...liste, aciklama, notlar, grupNotlari }, kalemler, gorseller, sirket);
+  const iskonto = iskontoYuzde !== null && iskontoYuzde !== undefined ? Math.min(100, Math.max(0, iskontoYuzde)) : liste.iskontoYuzde;
+  const pdf = fiyatListesiPdfOlustur({ ...liste, iskontoYuzde: iskonto, aciklama, notlar, grupNotlari }, kalemler, gorseller, sirket);
 
   return { pdf, baslik: liste.baslik };
 }

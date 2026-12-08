@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fiyatListesiLinkOlustur, fiyatListesiLinkIptal, fiyatListesiLinkUrunleri } from "@/lib/fiyat-paylasim-actions";
+import { fiyatListesiLinkOlustur, fiyatListesiLinkIptal, fiyatListesiLinkUrunleri, fiyatListesiLinkIskonto } from "@/lib/fiyat-paylasim-actions";
 import KaydetButonu from "@/components/KaydetButonu";
 import { bildirimGoster } from "@/lib/bildirim";
 import { onayIste, uyariGoster } from "@/lib/onay";
@@ -10,6 +10,7 @@ import { whatsappLinki } from "@/lib/gorusme";
 // Fiyat listesi sayfasında "Müşteri linkleri" bölümü.
 // Her kişiye ayrı link: kim kaç kez açtı görülür, istenen kişinin linki tek başına iptal edilir.
 // Link listenin O ANKİ hâlini gösterir: fiyat kaydedildiği an müşteri de yeni fiyatı görür.
+// İskonto ise linke özeldir (FiyatListesiPaylasim.iskontoYuzde): listenin iskontosu değişse de gönderilmiş link etkilenmez.
 export type FiyatLinki = {
   id: string;
   alici: string;
@@ -19,7 +20,44 @@ export type FiyatLinki = {
   goruntulenme: number;
   sonGoruntulenme: string | null;
   haric: string[]; // bu linkte gösterilmeyen ürünlerin anahtarları
+  iskontoYuzde: number | null; // linkin kendi iskontosu (null = listenin iskontosu)
 };
+
+const yuzdeYaz = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 4 });
+
+// Var olan linkin iskontosunu değiştir (yalnız bu link etkilenir, adres aynı kalır)
+function LinkIskontoDuzenle({ l, listeIskonto }: { l: FiyatLinki; listeIskonto: number }) {
+  const [acik, setAcik] = useState(false);
+  const gecerli = l.iskontoYuzde ?? listeIskonto;
+  if (!acik)
+    return (
+      <button type="button" onClick={() => setAcik(true)} className="focus-ring text-xs text-soguk-dim px-2 py-1.5 hover:underline">
+        İskontoyu değiştir
+      </button>
+    );
+  return (
+    <form action={fiyatListesiLinkIskonto} className="basis-full flex flex-wrap items-end gap-2 pt-1">
+      <input type="hidden" name="id" value={l.id} />
+      <div className="w-40">
+        <label className="block text-[11px] font-medium text-metin/60 mb-1">Bu linkin iskontosu %</label>
+        <input
+          name="iskontoYuzde"
+          inputMode="decimal"
+          defaultValue={gecerli > 0 ? yuzdeYaz(gecerli) : ""}
+          placeholder="boş = iskontosuz"
+          className="focus-ring w-full border border-hat rounded-md px-3 py-1.5 text-sm bg-white"
+        />
+      </div>
+      <KaydetButonu basari={null} bekleme="Kaydediliyor…" className="focus-ring bg-soguk text-white px-4 py-1.5 rounded-md text-xs font-medium hover:bg-soguk-dim">
+        Kaydet
+      </KaydetButonu>
+      <button type="button" onClick={() => setAcik(false)} className="focus-ring text-xs text-metin/55 hover:underline">
+        Vazgeç
+      </button>
+      <p className="basis-full text-[11px] text-metin/50">Yalnız bu linkteki fiyatlar değişir; listenin ve diğer linklerin iskontosu aynı kalır.</p>
+    </form>
+  );
+}
 
 export type LinkUrunu = { anahtar: string; bolum: string; ad: string; kod: string | null };
 
@@ -128,7 +166,7 @@ function LinkUrunDuzenle({ l, urunler }: { l: FiyatLinki; urunler: LinkUrunu[] }
 }
 
 // Yeni link formu: ürün seçimi isteğe bağlı; "Ürün seçerek PDF al" kutusundaki işaretlerle başlar
-function YeniLinkFormu({ listeId, urunler }: { listeId: string; urunler: LinkUrunu[] }) {
+function YeniLinkFormu({ listeId, urunler, listeIskonto }: { listeId: string; urunler: LinkUrunu[]; listeIskonto: number }) {
   const [secimAcik, setSecimAcik] = useState(false);
   const [haric, setHaric] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -152,6 +190,17 @@ function YeniLinkFormu({ listeId, urunler }: { listeId: string; urunler: LinkUru
           <label className="block text-xs font-medium text-metin/60 mb-1">Kime gönderilecek?</label>
           <input name="alici" maxLength={120} placeholder="örn. ABC Yapı · Ahmet Bey" className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm bg-white" />
         </div>
+        <div className="w-36">
+          <label className="block text-xs font-medium text-metin/60 mb-1">Bu linkin iskontosu %</label>
+          <input
+            name="iskontoYuzde"
+            inputMode="decimal"
+            defaultValue={listeIskonto > 0 ? yuzdeYaz(listeIskonto) : ""}
+            placeholder="boş = iskontosuz"
+            title="Yalnız bu linke uygulanır. Sonradan listenin iskontosunu değiştirseniz de bu link etkilenmez."
+            className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm bg-white"
+          />
+        </div>
         <button type="button" onClick={() => setSecimAcik((x) => !x)} className="focus-ring text-sm border border-hat bg-white px-3 py-2 rounded-md hover:border-soguk">
           ☑ {gizli ? `${urunler.length - gizli} / ${urunler.length} ürün` : "Tüm ürünler"} ▾
         </button>
@@ -173,7 +222,22 @@ function YeniLinkFormu({ listeId, urunler }: { listeId: string; urunler: LinkUru
   );
 }
 
-function LinkSatiri({ l, baslik, firma, urunler, izin }: { l: FiyatLinki; baslik: string; firma: string; urunler: LinkUrunu[]; izin: boolean }) {
+function LinkSatiri({
+  l,
+  baslik,
+  firma,
+  urunler,
+  izin,
+  listeIskonto,
+}: {
+  l: FiyatLinki;
+  baslik: string;
+  firma: string;
+  urunler: LinkUrunu[];
+  izin: boolean;
+  listeIskonto: number;
+}) {
+  const linkIskonto = l.iskontoYuzde ?? listeIskonto;
   const iptalOnaylandi = useRef(false);
   const mesaj = `Merhaba${l.alici ? ` ${l.alici}` : ""},\n\n${firma} güncel "${baslik}" fiyat listemizi aşağıdaki bağlantıdan inceleyebilirsiniz. Bu link her zaman güncel fiyatları gösterir:\n${l.link}\n\nİyi çalışmalar dileriz.`;
   const kopyala = async () => {
@@ -190,7 +254,9 @@ function LinkSatiri({ l, baslik, firma, urunler, izin }: { l: FiyatLinki; baslik
         <p className="text-sm font-medium text-metin">
           {l.alici || "(isimsiz link)"}{" "}
           <span className="text-xs font-normal text-metin/50">
-            · {l.haric.length ? `${urunler.filter((u) => !l.haric.includes(u.anahtar)).length} / ${urunler.length} ürün` : "tüm ürünler"}
+            · {l.haric.length ? `${urunler.filter((u) => !l.haric.includes(u.anahtar)).length} / ${urunler.length} ürün` : "tüm ürünler"} ·{" "}
+            {linkIskonto > 0 ? `%${yuzdeYaz(linkIskonto)} iskonto` : "iskontosuz"}
+            {l.iskontoYuzde === null && " (listeyle aynı)"}
           </span>
         </p>
         <p className="text-[11px] text-metin/50">
@@ -222,6 +288,7 @@ function LinkSatiri({ l, baslik, firma, urunler, izin }: { l: FiyatLinki; baslik
           💬 WhatsApp
         </a>
         {izin && <LinkUrunDuzenle l={l} urunler={urunler} />}
+        {izin && <LinkIskontoDuzenle l={l} listeIskonto={listeIskonto} />}
         {izin && (
         <form
           action={fiyatListesiLinkIptal}
@@ -262,6 +329,7 @@ export default function FiyatListesiLinkleri({
   linkler,
   urunler,
   izin,
+  listeIskonto,
 }: {
   listeId: string;
   baslik: string;
@@ -269,6 +337,7 @@ export default function FiyatListesiLinkleri({
   linkler: FiyatLinki[];
   urunler: LinkUrunu[];
   izin: boolean; // link oluşturma / iptal yetkisi
+  listeIskonto: number; // listenin iskontosu (yeni linkte önerilen; kendi iskontosu olmayan eski linklerde geçerli)
 }) {
   return (
     <details id="musteri-linkleri" open={linkler.length > 0} className="mb-6 bg-yuzey border border-hat rounded-lg scroll-mt-6 print:hidden">
@@ -280,13 +349,14 @@ export default function FiyatListesiLinkleri({
           Müşteriye bu listenin linkini gönderin. Link her açıldığında listenin <b>son kaydedilen</b> fiyatlarıyla PDF açılır; burada fiyatı
           değiştirip kaydettiğiniz an müşteri de yeni fiyatı görür. Alış fiyatı ve kâr linkte yoktur. Her kişiye ayrı link verin: kimin
           açtığını görür, istediğiniz kişinin linkini tek başına iptal edersiniz. &quot;☑ Tüm ürünler&quot; düğmesiyle bazı ürünleri linkten
-          çıkarabilirsiniz; sonradan &quot;Ürünleri seç&quot; ile değiştirirseniz link adresi aynı kalır.
+          çıkarabilirsiniz; sonradan &quot;Ürünleri seç&quot; ile değiştirirseniz link adresi aynı kalır. Her linkin <b>kendi iskontosu</b> vardır:
+          listenin iskontosunu değiştirmek gönderilmiş linkleri etkilemez; bir linkin iskontosunu &quot;İskontoyu değiştir&quot; ile ayrıca değiştirirsiniz.
         </p>
-        {izin && <YeniLinkFormu listeId={listeId} urunler={urunler} />}
+        {izin && <YeniLinkFormu listeId={listeId} urunler={urunler} listeIskonto={listeIskonto} />}
         {linkler.length > 0 ? (
           <ul className="divide-y divide-hat">
             {linkler.map((l) => (
-              <LinkSatiri key={l.id} l={l} baslik={baslik} firma={firma} urunler={urunler} izin={izin} />
+              <LinkSatiri key={l.id} l={l} baslik={baslik} firma={firma} urunler={urunler} izin={izin} listeIskonto={listeIskonto} />
             ))}
           </ul>
         ) : (

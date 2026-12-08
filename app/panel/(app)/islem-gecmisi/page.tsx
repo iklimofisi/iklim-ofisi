@@ -36,6 +36,7 @@ const ISLEM_ADI: Record<string, string> = {
   fiyatListesiLinkOlustur: "Fiyat listesi müşteri linki oluşturdu",
   fiyatListesiLinkIptal: "Fiyat listesi müşteri linkini iptal etti",
   fiyatListesiLinkUrunleri: "Fiyat listesi linkindeki ürünleri değiştirdi",
+  fiyatListesiLinkIskonto: "Fiyat listesi linkinin iskontosunu değiştirdi",
   kayaFiyatListesiGuncelle: "Kaya fiyat listesini elle güncelledi",
   kayaFiyatListesiGuncellendi: "Kaya fiyat listesi güncellendi (%5 eklendi)",
   fiyatListesiAyarKaydet: "Otomatik fiyat listesinin ayarlarını değiştirdi",

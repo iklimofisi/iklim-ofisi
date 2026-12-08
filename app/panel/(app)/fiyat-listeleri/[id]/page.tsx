@@ -77,6 +77,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
       baslik={liste.baslik}
       firma={sirket.unvan}
       izin={!saltOkunurMu(giren.rol)}
+      listeIskonto={liste.iskontoYuzde}
       urunler={Array.from(
         new Map(liste.kalemler.map((k) => [secimAnahtari(k), { anahtar: secimAnahtari(k), bolum: k.bolum, ad: k.ad, kod: k.kod }])).values()
       )}
@@ -89,6 +90,8 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
         goruntulenme: p.goruntulenme,
         sonGoruntulenme: p.sonGoruntulenme ? saatli(p.sonGoruntulenme) : null,
         haric: [...haricOku(p.haric)],
+        // Linkin kendi iskontosu (boşsa listenin iskontosu)
+        iskontoYuzde: p.iskontoYuzde ?? null,
       }))}
     />
   );

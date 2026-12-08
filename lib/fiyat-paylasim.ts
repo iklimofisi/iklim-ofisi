@@ -56,6 +56,7 @@ export async function paylasilanFiyatListesi(anahtar: string) {
         id: true,
         iptalTarihi: true,
         haric: true,
+        iskontoYuzde: true,
         liste: {
           select: {
             id: true,
@@ -75,7 +76,8 @@ export async function paylasilanFiyatListesi(anahtar: string) {
   const haricAnahtarlar = haricOku(p.haric);
   const { kalemler, ...liste } = p.liste;
   const urunSayisi = kalemler.filter((k) => !haricAnahtarlar.has(secimAnahtari(k))).length;
-  return { paylasimId: p.id, liste, haricAnahtarlar, urunSayisi };
+  // Linkin kendi iskontosu (boşsa listenin iskontosu kullanılır)
+  return { paylasimId: p.id, liste, haricAnahtarlar, urunSayisi, iskontoYuzde: p.iskontoYuzde };
 }
 
 // Linkte gösterilmeyen ürünlerin anahtarları (JSON dizi); bozuksa / boşsa hiçbiri
