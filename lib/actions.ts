@@ -2376,6 +2376,7 @@ export async function hazirListeFiyatGeriYukle(formData: FormData) {
       satisIskontoYuzde: true,
       alisIskontoYuzde: true,
       kartKarYuzde: true,
+      kartAlisIskontoYuzde: true,
       fiyat3Baslik: true,
       kalemler: { select: { id: true, ad: true, kod: true, fiyat: true, fiyat2: true, fiyat3: true } },
     },
@@ -2383,6 +2384,8 @@ export async function hazirListeFiyatGeriYukle(formData: FormData) {
   if (!liste) redirect("/panel/fiyat-listeleri");
   // Satış iskontosu tanımlı listede satış fiyatı güncel iskontoyla yeniden hesaplanır
   const satisYuzde = liste.satisIskontoYuzde;
+  // Kart alışı: kart için ayrı alış iskontosu varsa o, yoksa genel alış iskontosu
+  const kartAlisYuzde = liste.kartAlisIskontoYuzde ?? liste.alisIskontoYuzde;
   const fiyatlar = new Map<string, { liste: number; satis: number; kart: number | null }>();
   for (const b of h.bolumler)
     for (const k of b.kalemler)
@@ -2391,8 +2394,8 @@ export async function hazirListeFiyatGeriYukle(formData: FormData) {
         satis: satisYuzde !== null ? iskontoUygula(k.liste, satisYuzde, liste.paraBirimi) : k.satis,
         // Kredi kartı kâr modunda kart fiyatı liste fiyatından (alış + kâr) yeniden hesaplanır
         kart:
-          liste.fiyat3Baslik && liste.kartKarYuzde !== null && liste.alisIskontoYuzde !== null
-            ? kartFiyati(k.liste, liste.alisIskontoYuzde, liste.kartKarYuzde, liste.paraBirimi)
+          liste.fiyat3Baslik && liste.kartKarYuzde !== null && kartAlisYuzde !== null
+            ? kartFiyati(k.liste, kartAlisYuzde, liste.kartKarYuzde, liste.paraBirimi)
             : k.kart ?? null,
       });
   const islemler: ReturnType<typeof prisma.fiyatListesiKalem.update>[] = [];
@@ -2460,6 +2463,8 @@ export async function hazirListeEkle(formData: FormData) {
       fiyat3Baslik: h.fiyat3Baslik ?? null,
       alisIskontoYuzde: h.alisIskontoYuzde ?? null,
       satisIskontoYuzde: h.satisIskontoYuzde ?? null,
+      ...(h.kartAlisIskontoYuzde !== undefined ? { kartAlisIskontoYuzde: h.kartAlisIskontoYuzde } : {}),
+      ...(h.kartKarYuzde !== undefined ? { kartKarYuzde: h.kartKarYuzde } : {}),
       olusturanAdi: giren?.ad ?? "",
       kalemler: { create: kalemler },
     },
@@ -2496,8 +2501,11 @@ export async function fiyatListesiKaydet(formData: FormData) {
   // Alış iskontosu yalnız panelde kullanılır; satış iskontosu doluysa 2. fiyat liste fiyatından hesaplanır
   const alisIskontoYuzde = yuzdeOku(formData.get("alisIskontoYuzde"));
   const satisIskontoYuzde = fiyat2Baslik ? yuzdeOku(formData.get("satisIskontoYuzde")) : null;
-  // Kredi kartı kârı: yalnız 3. sütun ve alış iskontosu varken; kart fiyatı = alış + bu kâr (fiyat3'e satış fiyatı yazılır)
-  const kartKarYuzde = fiyat3Baslik && alisIskontoYuzde !== null ? karOku(formData.get("kartKarYuzde")) : null;
+  // 3. sütunun (ör. kredi kartı) kendi alış iskontosu: nakit ve kart alış iskontosu farklıysa (ör. Rota). Boş = genel alış iskontosu
+  const kartAlisIskontoYuzde = fiyat3Baslik ? yuzdeOku(formData.get("kartAlisIskontoYuzde")) : null;
+  const kartAlisYuzde = kartAlisIskontoYuzde ?? alisIskontoYuzde;
+  // Kredi kartı kârı: yalnız 3. sütun ve alış iskontosu varken; kart fiyatı = kart alışı + bu kâr (fiyat3'e satış fiyatı yazılır)
+  const kartKarYuzde = fiyat3Baslik && kartAlisYuzde !== null ? karOku(formData.get("kartKarYuzde")) : null;
   // Hazır listedeki bayi alışına zam % (Niva vb.; yalnız panelde). Alan formda yoksa mevcut değer korunur.
   const alisZamHam = String(formData.get("alisZamYuzde") ?? "").trim().replace("%", "").replace(",", ".");
   const alisZamSayi = alisZamHam ? Number(alisZamHam) : null;
@@ -2534,6 +2542,7 @@ export async function fiyatListesiKaydet(formData: FormData) {
         ...(formData.has("satisKarYuzde") ? { satisKarYuzde } : {}),
         satisIskontoYuzde,
         kartKarYuzde,
+        kartAlisIskontoYuzde,
         yuvarlamaAdim,
         iskontoYuzde: Math.min(100, Math.max(0, iskonto)),
         iskontoKapsam: iskontoKapsamGecerli(formData.get("iskontoKapsam")),
@@ -2564,9 +2573,9 @@ export async function fiyatListesiKaydet(formData: FormData) {
           : karliSatis(k.kod) ?? (satisIskontoYuzde !== null ? (k.fiyat > 0 ? iskontoUygula(k.fiyat, satisIskontoYuzde, paraBirimi) : null) : k.fiyat2),
         fiyat3: !fiyat3Baslik
           ? null
-          : kartKarYuzde !== null && alisIskontoYuzde !== null
+          : kartKarYuzde !== null && kartAlisYuzde !== null
             ? k.fiyat > 0
-              ? kartFiyati(k.fiyat, alisIskontoYuzde, kartKarYuzde, paraBirimi)
+              ? kartFiyati(k.fiyat, kartAlisYuzde, kartKarYuzde, paraBirimi)
               : null
             : k.fiyat3 ?? null,
         gorselId: k.gorselId,
@@ -2595,6 +2604,7 @@ export async function fiyatListesiKopyala(id: string) {
       alisZamYuzde: kaynak.alisZamYuzde,
       satisIskontoYuzde: kaynak.satisIskontoYuzde,
       kartKarYuzde: kaynak.kartKarYuzde,
+      kartAlisIskontoYuzde: kaynak.kartAlisIskontoYuzde,
       yuvarlamaAdim: kaynak.yuvarlamaAdim,
       fiyatGoster: kaynak.fiyatGoster,
       duzen: kaynak.duzen,
@@ -2687,6 +2697,7 @@ export async function fiyatListesiSecimdenKopyala(formData: FormData) {
       alisZamYuzde: kaynak.alisZamYuzde,
       satisIskontoYuzde: kaynak.satisIskontoYuzde,
       kartKarYuzde: kaynak.kartKarYuzde,
+      kartAlisIskontoYuzde: kaynak.kartAlisIskontoYuzde,
       yuvarlamaAdim: kaynak.yuvarlamaAdim,
       fiyatGoster: kaynak.fiyatGoster,
       duzen: kaynak.duzen,

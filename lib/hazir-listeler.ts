@@ -10,6 +10,7 @@
 
 import { OLEFINI } from "@/lib/hazir-olefini";
 import { BUDERUS } from "@/lib/hazir-buderus";
+import { ROTA, ROTA_VRF } from "@/lib/hazir-rota";
 
 // genislik / yukseklik: tedarikçi listesindeki "Takılabilir Genişlik / Yükseklik" sütunları (Niva)
 // aciklama / marka: doğrudan yazılan açıklama ve marka (Olefini vb.)
@@ -41,6 +42,8 @@ export type HazirListe = {
   fiyat3Baslik?: string; // doluysa 3. fiyat sütunu (kalemlerde "kart")
   alisIskontoYuzde?: number; // liste fiyatından alış iskontosu (yalnız panelde)
   satisIskontoYuzde?: number; // satış fiyatı = liste fiyatı − bu iskonto (otomatik hesap)
+  kartAlisIskontoYuzde?: number; // 3. fiyatın (kredi kartı) kendi alış iskontosu (yalnız panelde)
+  kartKarYuzde?: number; // 3. fiyat = kart alışı + bu kâr (otomatik hesap)
   satisKarYuzde?: number; // satış fiyatı = bayi alış + bu kâr (Niva): alış = satış ÷ (1 + kâr), yalnız panelde
   bolumler: HazirBolum[];
   gorseller: Record<string, { b64: string; genislik: number; yukseklik: number }>;
@@ -296,7 +299,7 @@ const MONTAJ: HazirListe = {
   gorseller: {},
 };
 
-export const HAZIR_LISTELER: HazirListe[] = [NIVA, OLEFINI, BUDERUS, MONTAJ];
+export const HAZIR_LISTELER: HazirListe[] = [NIVA, OLEFINI, BUDERUS, MONTAJ, ROTA, ROTA_VRF];
 export const hazirListeBul = (kod: string) => HAZIR_LISTELER.find((l) => l.kod === kod) ?? null;
 
 // Ürün koduna göre bayi alış fiyatları (yalnız satisKarYuzde tanımlı listelerde; ör. Niva).

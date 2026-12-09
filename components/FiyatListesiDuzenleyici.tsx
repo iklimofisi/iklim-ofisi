@@ -69,6 +69,7 @@ type Ayarlar = {
   satisKarYuzde?: number | null; // doluysa (iki fiyatlı listede) satış = ürünün alışı + bu kâr (otomatik)
   satisIskontoYuzde: number | null; // doluysa 2. fiyat = 1. fiyat − bu iskonto (otomatik)
   kartKarYuzde?: number | null; // doluysa 3. fiyat (ör. kredi kartı) = alış + bu kâr (otomatik)
+  kartAlisIskontoYuzde?: number | null; // 3. fiyatın kendi alış iskontosu (nakit / kart alışı farklıysa); boş = genel alış iskontosu
   yuvarlamaAdim: number | null; // liste iskontosu uygulanan fiyatların (PDF) yuvarlanacağı adım (boş/0 = yok)
   fiyatGoster: boolean;
   duzen: string;
@@ -171,10 +172,15 @@ export default function FiyatListesiDuzenleyici({
   };
   const satisHatali = ikiFiyat && satisIsk.trim() !== "" && satisY === null;
   // Kredi kartı kârı (3. sütun): yazılırsa kart fiyatı = alış (liste − alış iskontosu) + bu kâr; boşsa kart fiyatı elle / listeden
+  // 3. sütunun kendi alış iskontosu (ör. Rota: nakit alış iskontosu ile kart alış iskontosu farklı); boşsa genel alış iskontosu
+  const [kartAlisIsk, setKartAlisIsk] = useState(yuzdeMetni(ayarlar.kartAlisIskontoYuzde ?? null));
+  const kartAlisKendi = ucFiyat ? yuzdeOku(kartAlisIsk) : null;
+  const kartAlisHatali = ucFiyat && kartAlisIsk.trim() !== "" && kartAlisKendi === null;
+  const kartAlisY = kartAlisKendi ?? alisY;
   const [kartKar, setKartKar] = useState(yuzdeMetni(ayarlar.kartKarYuzde ?? null));
-  const kartKarY = ucFiyat && alisY !== null ? karOku(kartKar) : null;
+  const kartKarY = ucFiyat && kartAlisY !== null ? karOku(kartKar) : null;
   const kartOto = kartKarY !== null;
-  const kartHatali = ucFiyat && kartKar.trim() !== "" && alisY !== null && kartKarY === null;
+  const kartHatali = ucFiyat && kartKar.trim() !== "" && kartAlisY !== null && kartKarY === null;
   // Kâr % (alış üzerine): yazılınca satış iskontosu hesaplanır → satış = liste × (1 − alış %) × (1 + kâr %).
   // Alış veya satış iskontosu değişince kâr kutusu kendiliğinden güncellenir (yazılırken değil).
   const [karMetni, setKarMetni] = useState("");
@@ -196,7 +202,7 @@ export default function FiyatListesiDuzenleyici({
   const ucuncuSatis = (r: { fiyat: string; fiyat3: string }) => {
     if (kartOto) {
       const l = sayiOku(r.fiyat);
-      return l > 0 ? kartFiyati(l, alisY as number, kartKarY as number, paraBirimi) : 0;
+      return l > 0 ? kartFiyati(l, kartAlisY as number, kartKarY as number, paraBirimi) : 0;
     }
     const f = sayiOku(r.fiyat3);
     return satisOto && f > 0 ? iskontoUygula(f, satisY as number, paraBirimi) : 0;
@@ -236,7 +242,7 @@ export default function FiyatListesiDuzenleyici({
       return;
     }
     setDegisti(true);
-  }, [satirlar, paraBirimi, iskonto, fiyat2Baslik, fiyatBaslik, fiyat3Baslik, iskontoKapsam, alisIsk, satisIsk, yuvarlamaAdim, satisKarMetni, alisZamMetni]);
+  }, [satirlar, paraBirimi, iskonto, fiyat2Baslik, fiyatBaslik, fiyat3Baslik, iskontoKapsam, alisIsk, satisIsk, yuvarlamaAdim, satisKarMetni, alisZamMetni, kartAlisIsk, kartKar]);
 
   // Kaydedilmemiş değişiklik varken sayfadan çıkmadan önce uyar
   useEffect(() => {
@@ -528,7 +534,7 @@ export default function FiyatListesiDuzenleyici({
         <div className="border border-soguk/30 rounded-md p-3 space-y-2 bg-soguk-light/30">
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-52">
-              <label className={etiket}>Alış iskontom % ({hazirMod ? "alış fiyatımdan" : "listeden"})</label>
+              <label className={etiket}>{ucFiyat ? `Alış iskontom % (${fb2})` : `Alış iskontom % (${hazirMod ? "alış fiyatımdan" : "listeden"})`}</label>
               <input
                 name="alisIskontoYuzde"
                 inputMode="decimal"
@@ -604,6 +610,22 @@ export default function FiyatListesiDuzenleyici({
                 />
               </div>
             )}
+            {ucFiyat ? (
+              <div className="w-52">
+                <label className={etiket}>Alış iskontom % ({fb3})</label>
+                <input
+                  name="kartAlisIskontoYuzde"
+                  inputMode="decimal"
+                  value={kartAlisIsk}
+                  onChange={(e) => setKartAlisIsk(e.target.value)}
+                  placeholder={alisY === null ? "örn. 20" : `boş: ${fb2} ile aynı (%${alisY.toLocaleString("tr-TR")})`}
+                  title={`${fb3} fiyatının alışı farklı iskontoyla hesaplanıyorsa yazın (ör. nakit alışta %30, kartla alışta %25). Boş bırakılırsa ${fb2} alış iskontosu kullanılır. Yalnız panelde görünür.`}
+                  className={`${kutu} ${kartAlisHatali ? "border-sicak" : ""}`}
+                />
+              </div>
+            ) : (
+              <input type="hidden" name="kartAlisIskontoYuzde" value="" />
+            )}
             {ucFiyat && (
               <div className="w-52">
                 <label className={etiket}>{fb3} kârım % (alış üzerine)</label>
@@ -611,9 +633,9 @@ export default function FiyatListesiDuzenleyici({
                   name="kartKarYuzde"
                   inputMode="decimal"
                   value={kartKar}
-                  disabled={alisY === null}
+                  disabled={kartAlisY === null}
                   onChange={(e) => setKartKar(e.target.value)}
-                  placeholder={alisY === null ? "önce alış iskontosu" : "boş: listeden / elle"}
+                  placeholder={kartAlisY === null ? "önce alış iskontosu" : "boş: listeden / elle"}
                   title={`Yazarsanız ${fb3} fiyatı = alış fiyatı + bu kâr (otomatik). Boş bırakırsanız ${fb3} fiyatları eskisi gibi girilir.`}
                   className={`${kutu} ${kartHatali ? "border-sicak" : ""} disabled:bg-zemin disabled:text-metin/40`}
                 />
@@ -643,7 +665,7 @@ export default function FiyatListesiDuzenleyici({
             )}
             {satisKarHatali && <span className="text-sicak-dim font-medium"> Kâr 0 ile 1000 arasında bir sayı olmalı (ör. 15).</span>}
             {alisZamHatali && <span className="text-sicak-dim font-medium"> Alış zammı −90 ile 500 arasında bir sayı olmalı (ör. 30).</span>}
-            {(alisHatali || satisHatali) && <span className="text-sicak-dim font-medium"> İskonto 0 ile 100 arasında bir sayı olmalı.</span>}
+            {(alisHatali || satisHatali || kartAlisHatali) && <span className="text-sicak-dim font-medium"> İskonto 0 ile 100 arasında bir sayı olmalı.</span>}
             {ikiFiyat && !alisHatali && !satisHatali && karHatali && (
               <span className="text-sicak-dim font-medium"> Bu kâr oranında satış fiyatı liste fiyatını geçiyor; satış iskontosu 0 ile 100 arasında olmalı.</span>
             )}
@@ -653,7 +675,7 @@ export default function FiyatListesiDuzenleyici({
             {kartOto && (
               <span>
                 {" "}
-                {fb3} fiyatı = alış ({fb1} − %{(alisY as number).toLocaleString("tr-TR")}) + %{(kartKarY as number).toLocaleString("tr-TR")} kâr; otomatik hesaplanır. Kutuyu boşaltırsanız {fb3} fiyatları yeniden elle girilir.
+                {fb3} fiyatı = {fb3} alışı ({fb1} − %{(kartAlisY as number).toLocaleString("tr-TR")}) + %{(kartKarY as number).toLocaleString("tr-TR")} kâr; otomatik hesaplanır. Kutuyu boşaltırsanız {fb3} fiyatları yeniden elle girilir.
               </span>
             )}
             {kartHatali && <span className="text-sicak-dim font-medium"> {fb3} kârı 0 ile 1000 arasında bir sayı olmalı.</span>}
@@ -971,7 +993,7 @@ export default function FiyatListesiDuzenleyici({
                         readOnly
                         title={
                           kartOto
-                            ? `Alış (${fb1} − %${(alisY as number).toLocaleString("tr-TR")}) + %${(kartKarY as number).toLocaleString("tr-TR")} kâr (otomatik)`
+                            ? `Alış (${fb1} − %${(kartAlisY as number).toLocaleString("tr-TR")}) + %${(kartKarY as number).toLocaleString("tr-TR")} kâr (otomatik)`
                             : `${fb3} (liste) − %${(satisY as number).toLocaleString("tr-TR")} (otomatik)`
                         }
                         aria-label={`${fb3} satış`}
@@ -993,19 +1015,19 @@ export default function FiyatListesiDuzenleyici({
                     {r.urunId ? "Katalogdan" : "Elle eklendi"}
                     {fiyat > 0 && isk1 > 0 && ` · ${ikiFiyat ? `${fb1} ` : ""}iskontolu: ${flParaYaz(iskontoluFiyat(fiyat, isk1, yuvarlamaAdim), paraBirimi)}`}
                     {ikiFiyat && ikinciFiyat(r) > 0 && isk2 > 0 && ` · ${fb2} iskontolu: ${flParaYaz(iskontoluFiyat(ikinciFiyat(r), isk2, yuvarlamaAdim), paraBirimi)}`}
-                    {alisY !== null &&
+                    {(alisY !== null || kartAlisKendi !== null) &&
                       !(hazirMod && hazirAlis(r.kod)) &&
-                      // Alış ve kâr: liste fiyatı (nakit) ve varsa 3. sütun (ör. kredi kartı) için ayrı ayrı
+                      // Alış ve kâr: liste fiyatı (nakit) ve varsa 3. sütun (ör. kredi kartı; kendi alış iskontosuyla) için ayrı ayrı
                       (
                         [
-                          [fiyat, ikiFiyat ? ikinciFiyat(r) : fiyat, ucFiyat ? `${fb2} ` : ""],
+                          [fiyat, ikiFiyat ? ikinciFiyat(r) : fiyat, ucFiyat ? `${fb2} ` : "", alisY],
                           ...(ucFiyat && (satisOto || kartOto)
-                            ? [[kartOto ? fiyat : sayiOku(r.fiyat3), ucuncuSatis(r), `${fb3} `] as [number, number, string]]
+                            ? [[kartOto ? fiyat : sayiOku(r.fiyat3), ucuncuSatis(r), `${fb3} `, kartAlisY] as [number, number, string, number | null]]
                             : []),
-                        ] as [number, number, string][]
-                      ).map(([liste, satis, etk]) => {
-                        if (!(liste > 0)) return null;
-                        const alis = liste * (1 - alisY / 100);
+                        ] as [number, number, string, number | null][]
+                      ).map(([liste, satis, etk, yuzde]) => {
+                        if (!(liste > 0) || yuzde === null) return null;
+                        const alis = liste * (1 - yuzde / 100);
                         const kar = satis - alis;
                         return (
                           <span key={etk} className={kar >= 0 ? "text-emerald-700" : "text-sicak-dim font-medium"}>

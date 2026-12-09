@@ -256,6 +256,16 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
     if (alisY !== null) return k.fiyat > 0 ? { deger: Math.round(k.fiyat * (1 - alisY / 100) * 100) / 100, ad: `Alış (−%${alisY.toLocaleString("tr-TR")})` } : null;
     return h ? { deger: h, ad: "Alış" } : null;
   };
+  // 3. sütunun (ör. Kredi Kartı) kâr modunda kendi alışı: kart alış iskontosu (boşsa genel alış iskontosu)
+  const kartAlisYuzde =
+    liste.fiyat2Baslik && liste.fiyat3Baslik && liste.kartKarYuzde !== null ? (liste.kartAlisIskontoYuzde ?? liste.alisIskontoYuzde) : null;
+  const kartAlisBul = (k: { fiyat: number }): { deger: number; ad: string } | null =>
+    kartAlisYuzde !== null && k.fiyat > 0
+      ? {
+          deger: Math.round(k.fiyat * (1 - Math.min(100, kartAlisYuzde) / 100) * 100) / 100,
+          ad: `${liste.fiyat3Baslik} alış (−%${kartAlisYuzde.toLocaleString("tr-TR")})`,
+        }
+      : null;
   const aramaSatirlari: AramaSatiri[] = liste.kalemler.map((k) => ({
     id: k.id,
     bolum: k.bolum,
@@ -270,7 +280,8 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
     ],
     alislar: (() => {
       const a = alisBul(k);
-      return a ? [a] : [];
+      const ka = kartAlisBul(k);
+      return [...(a ? [a] : []), ...(ka ? [ka] : [])];
     })(),
   }));
   // ALIŞ / SATIŞ TABLOSU (yalnız panel, maliyet görebilenlere): alış iskontosu girilmiş ya da
@@ -279,7 +290,8 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
   const alisSatirlari = liste.kalemler
     .map((k) => {
       const alis = alisBul(k)?.deger ?? null;
-      return { k, alis, satis: sonFiyat(k) };
+      const kartAlis = kartAlisBul(k)?.deger ?? null;
+      return { k, alis, satis: sonFiyat(k), kartAlis, kartSatis: kartAlis !== null && k.fiyat3 !== null && k.fiyat3 > 0 ? k.fiyat3 : null };
     })
     .filter((r) => r.alis !== null && r.alis > 0);
   const alisTablosu =
@@ -296,11 +308,19 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
                 <th className="py-2 px-2 font-medium text-right whitespace-nowrap">Alış</th>
                 <th className="py-2 px-2 font-medium text-right whitespace-nowrap">{(liste.fiyat2Baslik || liste.fiyatBaslik || "Satış").trim()}</th>
                 <th className="py-2 pl-2 font-medium text-right whitespace-nowrap">Kâr</th>
+                {kartAlisYuzde !== null && (
+                  <>
+                    <th className="py-2 px-2 pl-4 font-medium text-right whitespace-nowrap">{liste.fiyat3Baslik} alış</th>
+                    <th className="py-2 px-2 font-medium text-right whitespace-nowrap">{liste.fiyat3Baslik}</th>
+                    <th className="py-2 pl-2 font-medium text-right whitespace-nowrap">Kâr</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-amber-100">
-              {alisSatirlari.map(({ k, alis, satis }, i) => {
+              {alisSatirlari.map(({ k, alis, satis, kartAlis, kartSatis }, i) => {
                 const kar = satis > 0 && alis ? satis - alis : null;
+                const kartKar = kartAlis && kartSatis ? kartSatis - kartAlis : null;
                 return (
                   <tr key={`${k.id}-${i}`}>
                     <td className="py-1.5 pr-3 text-metin/80">
@@ -313,6 +333,15 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
                     <td className={`py-1.5 pl-2 text-right font-mono whitespace-nowrap ${kar !== null && kar < 0 ? "text-red-700" : "text-emerald-700"}`}>
                       {kar !== null ? `${flParaYaz(kar, liste.paraBirimi)} · %${((kar / (alis as number)) * 100).toFixed(1).replace(".", ",")}` : "—"}
                     </td>
+                    {kartAlisYuzde !== null && (
+                      <>
+                        <td className="py-1.5 px-2 pl-4 text-right font-mono whitespace-nowrap">{kartAlis !== null ? flParaYaz(kartAlis, liste.paraBirimi) : "—"}</td>
+                        <td className="py-1.5 px-2 text-right font-mono whitespace-nowrap">{kartSatis !== null ? flParaYaz(kartSatis, liste.paraBirimi) : "—"}</td>
+                        <td className={`py-1.5 pl-2 text-right font-mono whitespace-nowrap ${kartKar !== null && kartKar < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                          {kartKar !== null ? `${flParaYaz(kartKar, liste.paraBirimi)} · %${((kartKar / (kartAlis as number)) * 100).toFixed(1).replace(".", ",")}` : "—"}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 );
               })}
@@ -322,7 +351,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
             {!liste.fiyat2Baslik && hazirAlislar
               ? `Alış, ${yuklenenAlis ? "yüklenen alış listesindeki / " : ""}hazır listedeki taşeron / bayi fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}${alisY !== null ? `; üzerine %${alisY.toLocaleString("tr-TR")} alış iskontonuz düşüldü` : ""}. Satış fiyatını değiştirseniz de alış aynı kalır.`
               : alisY !== null
-                ? `Alış = liste fiyatı − %${alisY.toLocaleString("tr-TR")} alış iskontosu.`
+                ? `Alış = liste fiyatı − %${alisY.toLocaleString("tr-TR")} alış iskontosu${kartAlisYuzde !== null ? `; ${liste.fiyat3Baslik} alışı = liste fiyatı − %${kartAlisYuzde.toLocaleString("tr-TR")}` : ""}.`
                 : `Alış, ${yuklenenAlis ? `yüklenen alış listesindeki (${yuklenenAlis.dosya || "PDF"}) ` : "hazır listedeki "}tedarikçi / taşeron fiyatıdır${alisZam !== null ? ` (+%${alisZam.toLocaleString("tr-TR")} zamlı)` : ""}; satış fiyatını değiştirseniz de alış aynı kalır. Alış zamı listeyi düzenle bölümünden girilir.`}{" "}
             Kâr, alışa göre yüzdedir.
           </p>
@@ -487,6 +516,7 @@ export default async function FiyatListesiSayfasi({ params, searchParams }: { pa
           satisKarYuzde: liste.satisKarYuzde,
           satisIskontoYuzde: liste.satisIskontoYuzde,
           kartKarYuzde: liste.kartKarYuzde,
+          kartAlisIskontoYuzde: liste.kartAlisIskontoYuzde,
           yuvarlamaAdim: liste.yuvarlamaAdim,
           fiyatGoster: liste.fiyatGoster,
           duzen: liste.duzen,
