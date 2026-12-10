@@ -7,7 +7,7 @@ import type { TclSonuc } from "@/lib/tcl-teklif-ayikla";
 import { pdfGoruntudenOku } from "@/lib/tarayici-ocr";
 
 // -----------------------------------------------------------------------------
-// TCL / VIESSMANN / BOSCH (NETİSA) / MITSUBISHI HEAVY (FORM MHI) / SAMSUNG (ASYA İKLİMLENDİRME) TEKLİF PDF'İ YÜKLE
+// TCL / VIESSMANN / BOSCH (NETİSA ve BOSCH MERKEZ) / MITSUBISHI HEAVY (FORM MHI) / SAMSUNG (ASYA İKLİMLENDİRME) TEKLİF PDF'İ YÜKLE
 // → satınalma teklifi (biçim kendiliğinden tanınır; Viessmann ve Form MHI tekliflerindeki fiyatlar zaten net alıştır;
 // Asya tekliflerinde "Toplam İskonto" varsa oranı alış iskontosu olarak kendiliğinden yazılır)
 // Yazı katmanı olmayan PDF (ör. "Microsoft Print to PDF" ile basılmış Netisa teklifi)
@@ -42,6 +42,7 @@ export default function TclTeklifYukle({
   // Tedarikçi PDF'in biçimine göre seçilir; bulunamazsa boş kalır (yanlışlıkla TCL'ye kaydedilmesin)
   const [tedarikciId, setTedarikciId] = useState("");
   const [tedarikciYok, setTedarikciYok] = useState(""); // PDF'in firması tedarikçilerde bulunamadıysa adı
+  const [tedarikciNot, setTedarikciNot] = useState(""); // tedarikçi nasıl seçildi (Bosch merkez teklifi bayi adına yazılır)
   const [tedarikciElle, setTedarikciElle] = useState(false); // kullanıcı tedarikçiyi kendisi seçtiyse PDF'e göre değiştirilmez
   const [iskontoMetin, setIskontoMetin] = useState("");
   const iskN = (() => {
@@ -82,8 +83,11 @@ export default function TclTeklifYukle({
         setSonuc(r.sonuc);
         // PDF hangi firmanınsa o tedarikçi seçili gelir (kullanıcı kendisi seçmediyse)
         if (!tedarikciElle) {
+          setTedarikciNot("");
           const desen =
-            r.sonuc.firma === "ASYA"
+            r.sonuc.firma === "BOSCH_MERKEZ"
+              ? /bosch\s*termo|^bosch/i
+              : r.sonuc.firma === "ASYA"
               ? /asya|samsung/i
               : r.sonuc.firma === "IMECH"
               ? /i\s*-?\s*mech|mitsubishi\s*electric/i
@@ -94,12 +98,20 @@ export default function TclTeklifYukle({
                 : r.sonuc.firma === "MHI"
                   ? /mhi|mitsubishi\s*heavy|form\s*(mhi|klima|group)/i
                   : /tcl/i;
-          const t = tedarikciler.find((x) => desen.test(x.ad));
+          let t = tedarikciler.find((x) => desen.test(x.ad));
+          // Bosch merkez teklifi bir bayi adına yazılır ("FİRMA : KAYA İKLİMLENDİRME …"): Bosch tedarikçisi yoksa o bayi seçilir
+          const muhatapIlk = (r.sonuc.muhatap ?? "").trim().split(/\s+/)[0]?.toLocaleUpperCase("tr-TR") ?? "";
+          if (!t && r.sonuc.firma === "BOSCH_MERKEZ" && muhatapIlk.length >= 3) {
+            t = tedarikciler.find((x) => x.ad.trim().toLocaleUpperCase("tr-TR").split(/\s+/)[0] === muhatapIlk);
+            if (t) setTedarikciNot(`Teklif ${r.sonuc.muhatap} adına yazılmış; tedarikçi olarak ${t.ad} seçildi.`);
+          }
           setTedarikciId(t?.id ?? "");
           setTedarikciYok(
             t
               ? ""
-              : r.sonuc.firma === "IMECH"
+              : r.sonuc.firma === "BOSCH_MERKEZ"
+                ? "Bosch Termoteknik"
+                : r.sonuc.firma === "IMECH"
                 ? "İ-Mech (Mitsubishi Electric)"
                 : r.sonuc.firma === "ASYA"
                   ? "Asya İklimlendirme (Samsung)"
@@ -137,7 +149,7 @@ export default function TclTeklifYukle({
   const pb = sonuc?.paraBirimi ?? "USD";
   // Viessmann ve Form MHI tekliflerindeki fiyatlar net alıştır (liste fiyatı değil)
   // Asya (Samsung) teklifinde iskonto satırı yoksa fiyatlar nettir; iskonto varsa liste fiyatıdır
-  const netAlisli = sonuc?.firma === "VIESSMANN" || sonuc?.firma === "MHI" || sonuc?.firma === "IMECH" || (sonuc?.firma === "ASYA" && !sonuc.iskontoYuzde);
+  const netAlisli = sonuc?.firma === "VIESSMANN" || sonuc?.firma === "MHI" || sonuc?.firma === "IMECH" || sonuc?.firma === "BOSCH_MERKEZ" || (sonuc?.firma === "ASYA" && !sonuc.iskontoYuzde);
   const tutuyor = sonuc && !sonuc.fiyatsiz && sonuc.netTutar != null ? Math.abs(sonuc.netTutar - sonuc.kalemToplami) <= 1 : null;
   const kutu = "focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm bg-white";
 
@@ -189,6 +201,7 @@ export default function TclTeklifYukle({
               setTedarikciId(e.target.value);
               setTedarikciElle(true);
               setTedarikciYok("");
+              setTedarikciNot("");
             }}
             className={kutu}
           >
@@ -204,6 +217,7 @@ export default function TclTeklifYukle({
               {tedarikciYok} tedarikçilerde yok: listeden seçin ya da önce Satınalma → Tedarikçiler&apos;den ekleyin.
             </p>
           )}
+          {tedarikciNot && <p className="text-[10px] text-metin/55 mt-0.5">{tedarikciNot} Değiştirebilirsiniz.</p>}
         </div>
         <div>
           <label className="block text-xs font-medium text-metin/60 mb-1">Alış iskontosu (%)</label>
@@ -219,7 +233,7 @@ export default function TclTeklifYukle({
             {sonuc?.firma === "ASYA" && sonuc.iskontoYuzde
               ? `PDF'teki toplam iskonto (%${sonuc.iskontoYuzde.toLocaleString("tr-TR")}) yazıldı; liste fiyatlarından düşülür.`
               : netAlisli && sonuc
-              ? `${sonuc.firma === "MHI" ? "Form MHI" : sonuc.firma === "ASYA" ? "Asya (Samsung)" : sonuc.firma === "IMECH" ? "İ-Mech (Mitsubishi Electric)" : "Viessmann"} fiyatları zaten net alış; iskonto yoksa boş bırakın.`
+              ? `${sonuc.firma === "MHI" ? "Form MHI" : sonuc.firma === "ASYA" ? "Asya (Samsung)" : sonuc.firma === "IMECH" ? "İ-Mech (Mitsubishi Electric)" : sonuc.firma === "BOSCH_MERKEZ" ? "Bosch merkez teklifindeki" : "Viessmann"} fiyatları zaten net alış; iskonto yoksa boş bırakın.`
               : "PDF'teki liste fiyatlarından düşülür; sonradan değiştirilebilir."}
           </p>
         </div>
@@ -245,6 +259,7 @@ export default function TclTeklifYukle({
               {sonuc.firma === "MHI" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Mitsubishi Heavy · Form MHI</span>}
               {sonuc.firma === "ASYA" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Samsung · Asya İklimlendirme</span>}
               {sonuc.firma === "IMECH" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Mitsubishi Electric · İ-Mech</span>}
+              {sonuc.firma === "BOSCH_MERKEZ" && <span className="mr-1.5 px-1.5 py-0.5 rounded bg-sicak/15 text-sicak-dim font-semibold">Bosch · Merkez teklifi</span>}
               <strong className="text-metin">{sonuc.projeAdi || "Proje adı okunamadı"}</strong>
               <span className="text-metin/50"> · {sonuc.tarih || "tarih yok"} · {sonuc.kalemler.length} kalem · {pb}</span>
             </span>
@@ -259,7 +274,7 @@ export default function TclTeklifYukle({
                   {sonuc.netTutar != null && (
                     <span className={tutuyor ? "text-emerald-700" : "text-sicak-dim"}>
                       {" "}
-                      · PDF {sonuc.firma === "VIESSMANN" ? "Pozisyonlar toplamı" : sonuc.firma === "MHI" ? "Genel toplam" : sonuc.firma === "ASYA" ? "Toplam tutar" : sonuc.firma === "IMECH" ? "Toplam" : "Net Tutar"} {para(sonuc.netTutar, pb)} {tutuyor ? "✓" : "⚠"}
+                      · PDF {sonuc.firma === "VIESSMANN" ? "Pozisyonlar toplamı" : sonuc.firma === "MHI" ? "Genel toplam" : sonuc.firma === "ASYA" ? "Toplam tutar" : sonuc.firma === "IMECH" ? "Toplam" : sonuc.firma === "BOSCH_MERKEZ" ? "Net özel fiyat" : "Net Tutar"} {para(sonuc.netTutar, pb)} {tutuyor ? "✓" : "⚠"}
                     </span>
                   )}
                 </>

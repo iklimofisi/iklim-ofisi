@@ -20,8 +20,9 @@ export type TclSonuc = {
   fiyatsiz: boolean; // hiçbir kalemde birim fiyat yoksa true
   notlar: string[]; // "Bakır borulama ve montaj bedeli dahil değildir." gibi (bilgi için)
   uyarilar: string[];
-  firma?: "TCL" | "VIESSMANN" | "BOSCH" | "MHI" | "ASYA" | "IMECH"; // PDF'in biçimi (Viessmann tekliflerinde fiyatlar net alıştır; Bosch/Netisa teklifi birim fiyatsız; ASYA = Asya İklimlendirme / Samsung; IMECH = İ-Mech / Mitsubishi Electric, net alış)
+  firma?: "TCL" | "VIESSMANN" | "BOSCH" | "BOSCH_MERKEZ" | "MHI" | "ASYA" | "IMECH"; // PDF'in biçimi (Viessmann tekliflerinde fiyatlar net alıştır; Bosch/Netisa teklifi birim fiyatsız; BOSCH_MERKEZ = Bosch Termoteknik'in kendi SAP teklifi, net fiyat; ASYA = Asya İklimlendirme / Samsung; IMECH = İ-Mech / Mitsubishi Electric, net alış)
   iskontoYuzde?: number; // PDF'te toplam iskonto varsa önerilen alış iskontosu (%), ör. Asya İklimlendirme teklifleri
+  muhatap?: string; // teklifin hitap ettiği firma (Bosch merkez teklifi bayi adına yazılır, ör. Kaya İklimlendirme)
 };
 
 type Parca = { s: string; x: number; x2: number; y: number };

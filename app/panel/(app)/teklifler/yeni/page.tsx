@@ -66,7 +66,7 @@ export default async function YeniTeklifSayfasi({
     aktarimFiyatsiz = d.fiyatsizVar;
     // MARKA: önce ürün kodlarına bakılır (kesin), bulunamazsa tedarikçinin adına.
     // Mitsubishi Electric (İ-Mech): PUMY-, PKFY-, PLA-, PAC-, CMY- … · Samsung (Asya): AM080AXVAGH/EU, AJ070HCJ3KG/EA
-    // Viessmann: "Vitoclima" · TCL: TMV-
+    // Viessmann: "Vitoclima" · TCL: TMV- · Bosch (merkez teklifi "7-733-703-536 — Bosch CL2001…", Netisa "BOSCH AF6300A…")
     const aciklamalar = satinalma.kalemler.map((k) => k.aciklama);
     const kodVar = (re: RegExp) => aciklamalar.some((a) => re.test(a));
     const ted = satinalma.tedarikci.ad;
@@ -78,6 +78,8 @@ export default async function YeniTeklifSayfasi({
           ? /^viessmann$/i
           : kodVar(/^TMV-/i)
             ? /^tcl$/i
+            : kodVar(/^(\d-\d{3}-\d{3}-\d{3}|\d{10})\s+—\s+(Bosch|AF\d|ACC\s)|\bBosch\b/i)
+            ? /^bosch$/i
             : /viessmann/i.test(ted)
               ? /^viessmann$/i
               : /asya|samsung/i.test(ted)
@@ -86,6 +88,8 @@ export default async function YeniTeklifSayfasi({
                   ? /mitsubishi\s*electric/i
                   : /tcl/i.test(ted)
                     ? /^tcl$/i
+                    : /bosch|net[iİı]sa/i.test(ted)
+                    ? /^bosch$/i
                     : null;
     const tclMarka = markaDesen ? markalar.find((m) => markaDesen.test(m.ad.trim())) : undefined;
     aktarimKalemleri = d.kalemler.map((k, i) => ({

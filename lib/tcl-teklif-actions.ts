@@ -1,9 +1,9 @@
 "use server";
 
 // -----------------------------------------------------------------------------
-// TCL / VIESSMANN / BOSCH (NETİSA) / MITSUBISHI HEAVY (FORM MHI) / SAMSUNG (ASYA İKLİMLENDİRME) TEKLİF PDF'İNDEN
-// TEDARİKÇİ (SATINALMA) TEKLİFİ. PDF'in biçimi kendiliğinden tanınır (Asya/Samsung, İ-Mech/Mitsubishi Electric, Viessmann,
-// Form MHI, Bosch/Netisa ya da TCL).
+// TCL / VIESSMANN / BOSCH (NETİSA ve BOSCH MERKEZ) / MITSUBISHI HEAVY (FORM MHI) / SAMSUNG (ASYA İKLİMLENDİRME) TEKLİF PDF'İNDEN
+// TEDARİKÇİ (SATINALMA) TEKLİFİ. PDF'in biçimi kendiliğinden tanınır (Asya/Samsung, İ-Mech/Mitsubishi Electric, Bosch merkez,
+// Viessmann, Form MHI, Bosch/Netisa ya da TCL).
 // Yazı katmanı olmayan PDF'te (ör. "Microsoft Print to PDF" ile basılmış Netisa teklifi)
 // sayfalar tarayıcıda görüntüden okunur (OCR) ve okunan metin "ocrMetni" alanıyla gelir.
 //   tclTeklifPdfOku    : yüklenen PDF'i okur, önizleme için döner (veritabanına YAZMAZ)
@@ -24,6 +24,7 @@ import { netisaTeklifAyikla, netisaTeklifiMi } from "@/lib/netisa-teklif-ayikla"
 import { mhiTeklifAyikla, mhiTeklifiMi } from "@/lib/mhi-teklif-ayikla";
 import { asyaTeklifAyikla, asyaTeklifiMi } from "@/lib/asya-teklif-ayikla";
 import { imechTeklifAyikla, imechTeklifiMi } from "@/lib/imech-teklif-ayikla";
+import { boschTeklifAyikla, boschTeklifiMi } from "@/lib/bosch-teklif-ayikla";
 
 const EN_BUYUK = 10 * 1024 * 1024;
 const OCR_EN_UZUN = 200_000; // tarayıcıda okunan metin (karakter)
@@ -108,6 +109,9 @@ async function dosyayiOku(
         ? asyaTeklifAyikla(sayfalar)
         : imechTeklifiMi(sayfalar)
         ? imechTeklifAyikla(sayfalar)
+        : // Bosch Termoteknik'in kendi SAP teklifi ("BOSCH TERMOTEKNİK" + "Birim Net Fiyat" + "Net Özel Fiyatınız")
+          boschTeklifiMi(sayfalar)
+        ? boschTeklifAyikla(sayfalar)
         : viessmannTeklifiMi(sayfalar)
         ? { ...viessmannTeklifAyikla(sayfalar), firma: "VIESSMANN" }
         : mhiTeklifiMi(sayfalar)
