@@ -137,7 +137,7 @@ export default async function MusteriDetay({ params }: { params: { id: string } 
           <div className="flex flex-wrap gap-3">
             <div className="flex-1 min-w-[220px]">
               <label className="block text-xs font-medium text-metin/60 mb-1">E-posta</label>
-              <input name="email" type="email" required defaultValue={musteri.email ?? ""} className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm" />
+              <input name="email" type="email" defaultValue={musteri.email ?? ""} className="focus-ring w-full border border-hat rounded-md px-3 py-2 text-sm" />
             </div>
             <div className="flex-1 min-w-[220px]">
               <label className="block text-xs font-medium text-metin/60 mb-1">Muhasebe E-postası</label>
